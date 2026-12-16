@@ -1388,18 +1388,12 @@ button.small {
    ===================================================================== */
 
 body {
-  background:
-    radial-gradient(circle at 10% 10%, #ffd6ec 0 120px, transparent 121px),
-    radial-gradient(circle at 92% 18%, #d6f0ff 0 90px, transparent 91px),
-    radial-gradient(circle at 85% 85%, #fff1b8 0 140px, transparent 141px),
-    radial-gradient(circle at 6% 78%, #d9fbe9 0 110px, transparent 111px),
-    linear-gradient(180deg, #fff7ec, #f6efff);
-  background-attachment: fixed;
+  background: linear-gradient(180deg, #fffaf3, #f8f5ff);
   -webkit-font-smoothing: antialiased;
 }
 
 h1, h2, h3, h4, legend {
-  font-weight: 900;
+  font-weight: 800;
   letter-spacing: -0.02em;
 }
 
@@ -1423,16 +1417,13 @@ h1, h2, h3, h4, legend {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 4px;
+  height: 3px;
   background: linear-gradient(90deg, var(--pink), var(--sun), var(--mint), var(--sky), var(--accent));
 }
 .brand {
   font-size: 1.15rem;
-  font-weight: 900;
-  background: linear-gradient(90deg, var(--accent-dark), var(--pink-dark));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  font-weight: 800;
+  color: var(--accent-dark);
 }
 .brand::before {
   content: "🎮 ";
@@ -1454,17 +1445,16 @@ button.small,
   padding: 0 24px;
   border: 0;
   color: #fff;
-  background: linear-gradient(180deg, #8b5cf6, var(--accent-dark));
-  box-shadow: 0 5px 0 #3b1782, 0 8px 18px rgba(91, 33, 182, 0.3);
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
+  background: var(--accent);
+  box-shadow: 0 3px 0 #3b1782;
 }
 .secondary {
   min-height: 50px;
   padding: 0 22px;
-  border: 3px solid var(--ink);
+  border: 2px solid var(--ink);
   background: #fff;
   color: var(--ink);
-  box-shadow: 0 5px 0 var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
 }
 button.small,
 .mic {
@@ -1478,14 +1468,13 @@ button.small,
 button.small:hover:not(:disabled),
 .mic:hover:not(:disabled) {
   filter: brightness(1.06);
-  transform: translateY(-1px);
 }
 .primary:active:not(:disabled) {
-  transform: translateY(4px);
+  transform: translateY(2px);
   box-shadow: 0 1px 0 #3b1782;
 }
 .secondary:active:not(:disabled) {
-  transform: translateY(4px);
+  transform: translateY(2px);
   box-shadow: 0 1px 0 var(--ink);
 }
 button.small:active:not(:disabled),
@@ -1496,7 +1485,7 @@ button.small:active:not(:disabled),
 .primary:disabled {
   background: #d8d2e6;
   color: #5d5470;
-  box-shadow: 0 5px 0 #b3abc6;
+  box-shadow: 0 3px 0 #b3abc6;
   text-shadow: none;
 }
 .mic.on {
@@ -1522,9 +1511,9 @@ button.small:active:not(:disabled),
 .steps li,
 .demo {
   background: #fff;
-  border: 3px solid var(--ink);
+  border: 2px solid var(--ink);
   border-radius: 20px;
-  box-shadow: 0 5px 0 var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
 }
 
 /* 선택 카드: 줄마다 다른 색, 고르면 색이 차고 ✓ 배지 */
@@ -1532,9 +1521,6 @@ button.small:active:not(:disabled),
   position: relative;
   padding: 12px;
   transition: transform 0.1s ease;
-}
-.choice:hover {
-  transform: translateY(-2px);
 }
 .choices .choice:nth-child(5n + 1):has(input:checked) { background: #ffe1ef; }
 .choices .choice:nth-child(5n + 2):has(input:checked) { background: #e0f4ff; }
@@ -1583,7 +1569,7 @@ legend {
 .composer textarea,
 .field input,
 .field textarea {
-  border: 3px solid var(--ink);
+  border: 2px solid var(--ink);
   border-radius: 16px;
   background: #fff;
   padding: 12px 14px;
@@ -1611,7 +1597,7 @@ legend {
   border-radius: 999px;
   background: var(--sun);
   color: var(--ink);
-  font-weight: 900;
+  font-weight: 800;
 }
 .composer,
 .ended {
@@ -1635,24 +1621,23 @@ legend {
 
 /* 장면 */
 .stage {
-  border: 3px solid var(--ink);
+  border: 2px solid var(--ink);
   border-radius: 22px;
-  box-shadow: 0 6px 0 var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
 }
 .dialogue {
-  border: 3px solid var(--ink);
+  border: 2px solid var(--ink);
   border-radius: 20px;
   background: rgba(255, 255, 255, 0.97);
-  box-shadow: 0 6px 0 var(--accent-dark);
+  box-shadow: 0 3px 0 var(--accent-dark);
 }
 .nametag,
 .nametag-inline {
   border: 2px solid var(--ink);
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--pink), #ff8a3d);
+  background: var(--pink-dark);
   color: #fff;
-  font-weight: 900;
-  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
+  font-weight: 800;
 }
 .dialogue-text .next-mark {
   color: var(--pink-dark);
@@ -1661,17 +1646,14 @@ legend {
 /* 결과: 게임 결과 화면처럼 */
 .quadrant {
   font-size: clamp(1.5rem, 5.5vw, 2.1rem);
-  font-weight: 900;
+  font-weight: 800;
   line-height: 1.2;
-  background: linear-gradient(90deg, var(--accent-dark), var(--pink-dark));
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+  color: var(--accent-dark);
 }
 .axes .axis:nth-child(1) { background: #fff3c4; }
 .axes .axis:nth-child(2) { background: #ffe1ef; }
 .axis .big {
-  font-weight: 900;
+  font-weight: 800;
 }
 .scale .cell {
   border: 2px solid var(--ink);
@@ -1680,17 +1662,17 @@ legend {
   color: var(--ink);
 }
 .scale .cell.now {
-  border: 3px solid var(--ink);
+  border: 2px solid var(--ink);
   background: var(--mint);
   color: var(--ink);
-  font-weight: 900;
+  font-weight: 800;
 }
 .reveal {
-  border: 3px solid var(--ink);
+  border: 2px solid var(--ink);
   border-radius: 22px;
-  background: linear-gradient(160deg, #3b1782, #6d28d9 60%, #be185d);
+  background: #3b1782;
   color: #fff;
-  box-shadow: 0 6px 0 var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
 }
 .reveal h3::before {
   content: "🔓 ";
@@ -1731,7 +1713,7 @@ legend {
   background: #fff;
 }
 .attempt.current {
-  border: 3px solid var(--ink);
+  border: 2px solid var(--ink);
   background: var(--sun);
 }
 .rewind-banner {
@@ -1759,23 +1741,22 @@ legend {
 }
 .intro h3 {
   font-size: clamp(1.35rem, 4.5vw, 1.8rem);
-  font-weight: 900;
+  font-weight: 800;
 }
 .hero {
   margin: 4px 0 0;
   padding: 28px 20px;
-  border: 3px solid var(--ink);
+  border: 2px solid var(--ink);
   border-radius: 26px;
-  background: linear-gradient(135deg, #7c3aed 0%, #db2777 55%, #f59e0b 100%);
-  color: #fff;
-  box-shadow: 0 7px 0 var(--ink);
+  background: #f1eaff;
+  color: var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
 }
 .hero h2 {
   font-size: clamp(1.9rem, 7.5vw, 2.6rem);
-  font-weight: 900;
+  font-weight: 800;
   line-height: 1.12;
-  text-shadow: 0 3px 0 rgba(42, 27, 74, 0.45);
-}
+  }
 .hero .eyebrow {
   display: inline-block;
   padding: 3px 12px;
@@ -1783,24 +1764,23 @@ legend {
   border-radius: 999px;
   background: var(--sun);
   color: var(--ink);
-  font-weight: 900;
+  font-weight: 800;
 }
 .hero .lead {
-  color: #fff;
+  color: var(--muted);
 }
 .hero .primary {
-  background: linear-gradient(180deg, #fff, #f1e9ff);
-  color: var(--accent-dark);
-  text-shadow: none;
-  box-shadow: 0 5px 0 var(--ink);
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 3px 0 var(--ink);
 }
 .hero .text-link {
-  color: #fff;
+  color: var(--accent-dark);
   text-decoration: underline;
   text-underline-offset: 3px;
 }
 .hero-bubble {
-  border: 3px solid var(--ink);
+  border: 2px solid var(--ink);
   border-radius: 16px;
   background: #fff;
   color: var(--ink);
@@ -1823,7 +1803,7 @@ legend {
   border: 2px solid var(--ink);
   background: var(--pink);
   color: #fff;
-  font-weight: 900;
+  font-weight: 800;
 }
 .steps li:nth-child(2)::before { background: var(--sky-dark); }
 .steps li:nth-child(3)::before { background: var(--mint-dark); }
@@ -1833,30 +1813,28 @@ legend {
   background: #f3fbff;
 }
 .table-wrap {
-  border: 3px solid var(--ink);
+  border: 2px solid var(--ink);
   border-radius: 18px;
-  box-shadow: 0 5px 0 var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
   background: #fff;
 }
 .compare-table th {
   background: #ede4ff;
 }
 .final-cta {
-  border: 3px solid var(--ink);
+  border: 2px solid var(--ink);
   border-radius: 26px;
-  background: linear-gradient(135deg, #0ea5e9, #7c3aed);
-  box-shadow: 0 7px 0 var(--ink);
+  background: #e6f6ff;
+  box-shadow: 0 3px 0 var(--ink);
   padding: 32px 20px;
 }
 .final-cta h3 {
-  color: #fff;
-  text-shadow: 0 3px 0 rgba(42, 27, 74, 0.45);
+  color: var(--ink);
 }
 .final-cta .primary {
-  background: var(--sun);
-  color: var(--ink);
-  text-shadow: none;
-  box-shadow: 0 5px 0 var(--ink);
+  background: var(--accent);
+  color: #fff;
+  box-shadow: 0 3px 0 #3b1782;
 }
 .text-link {
   color: var(--accent-dark);
