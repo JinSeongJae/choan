@@ -1,3 +1,4 @@
+import { Portrait } from "../vn/Portrait";
 import { useEffect, useRef, useState } from "react";
 import type {
   AttemptSummary,
@@ -139,7 +140,7 @@ export function Result({
         <span aria-hidden="true">{TONE_ICON[report.headlineTone]} </span>
         {report.headline}
       </h2>
-      {report.headline !== report.quadrantText && (
+      {report.headline !== report.quadrantText && report.headlineTone !== "partial" && (
         <p className="subhead">{report.quadrantText}</p>
       )}
 
@@ -182,11 +183,16 @@ export function Result({
           ))}
         </ul>
         <h4>{cp}의 속마음</h4>
-        <ul className="fears">
-          {reveal.fears.map((f, i) => (
-            <li key={i}>{f}</li>
-          ))}
-        </ul>
+        <div className="inner-scene">
+          <Portrait profile={session.scenario.profile} expression="inner" className="inner-portrait" />
+          <ul className="fears thoughts">
+            {reveal.fears.map((f, i) => (
+              <li key={i} style={{ animationDelay: `${i * 0.5}s` }}>
+                {f}
+              </li>
+            ))}
+          </ul>
+        </div>
       </section>
 
       <p className="summary">{report.summary}</p>

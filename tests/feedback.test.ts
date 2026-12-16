@@ -83,6 +83,33 @@ describe("밀린 순간 찾기 (코드, 결정적)", () => {
     ]);
   });
 
+  it("목표에 못 미친 양보를 먼저 받아들이면 '너무 일찍 받아들임'이다", () => {
+    const s = sessionFrom([
+      ["매출 20%", { triggersMet: ["performance_evidence"], evidence: true }],
+      ["그럼 그걸로 하죠", { acceptedOffer: true, quote: "그걸로 하죠" }],
+    ]);
+    expect(s.state.ended).toBe("agreed");
+    const m = findMoments(s.log, salary, salary.goalOptions[0]!.target);
+    expect(m.map((x) => [x.turn, x.kind])).toEqual([[2, "settled_early"]]);
+    expect(m[0]!.why).toContain("목표(5%)에 못 미친");
+    expect(m[0]!.why).toContain("5%까지 양보할 수 있었어요");
+  });
+
+  it("목표 이상을 얻고 받아들인 것은 밀린 순간이 아니다", () => {
+    const s = sessionFrom(
+      [
+        ["매출 20%", { triggersMet: ["performance_evidence"], evidence: true }],
+        ["시장 시세", { triggersMet: ["market_rate"], evidence: true }],
+        ["그럼 그걸로 하죠", { acceptedOffer: true }],
+      ],
+      1, // 목표: 3% 이상
+    );
+    const goal = salary.goalOptions[1]!.target;
+    if (s.state.offerLevel >= goal) {
+      expect(findMoments(s.log, salary, goal).filter((m) => m.kind === "settled_early")).toEqual([]);
+    }
+  });
+
   it("양보를 받은 턴, 근거·대안이 있는 턴은 밀린 순간이 아니다", () => {
     const s = sessionFrom([
       ["매출 20%", { triggersMet: ["performance_evidence"], evidence: true }],
@@ -107,7 +134,7 @@ describe("밀린 순간 찾기 (코드, 결정적)", () => {
   it("첫 시도 제목: 목표엔 못 미쳐도 얻어 낸 것을 먼저 말한다", () => {
     const base = { quadrant: "lose_keep" as const, agreed: true, goalMet: false, initialOffer: 0, attempts: [] };
     expect(headlineOf({ ...base, offerLevel: 4, outcomeLabel: "4%" }).text).toBe(
-      "목표엔 조금 못 미쳤지만, 4%를 얻어 내고 관계도 지켰어요.",
+      "목표엔 못 미쳤지만, 4%를 얻어 내고 관계도 지켰어요.",
     );
     expect(headlineOf({ ...base, offerLevel: 2, outcomeLabel: "시간대 조심 약속", quadrant: "lose_lose" }).text).toBe(
       "시간대 조심 약속을 얻어 냈지만, 관계가 상했어요.",

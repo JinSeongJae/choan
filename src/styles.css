@@ -741,3 +741,225 @@ legend {
   font-size: 0.9rem;
   font-weight: 600;
 }
+
+/* ---------- 장면(미연시) 화면 ---------- */
+
+.view-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin: 8px 0;
+}
+
+button.small {
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 0.9rem;
+}
+
+.stage {
+  position: relative;
+  height: clamp(200px, 36vh, 320px);
+  border-radius: 12px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+}
+
+.stage .backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.stage-figure {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  height: 92%;
+  transform: translateX(-50%);
+  animation: figure-in 0.35s ease-out;
+}
+
+.stage-figure .portrait {
+  height: 100%;
+  width: auto;
+  display: block;
+}
+
+.portrait.away {
+  opacity: 0.55;
+}
+
+@keyframes figure-in {
+  from {
+    transform: translate(-50%, 6px);
+  }
+  to {
+    transform: translate(-50%, 0);
+  }
+}
+
+.dialogue-wrap {
+  position: relative;
+  margin-top: -28px;
+  padding: 0 8px;
+}
+
+.my-line {
+  margin: 0 0 6px auto;
+  max-width: 85%;
+  width: fit-content;
+  padding: 6px 10px;
+  background: var(--me);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  font-size: 0.9rem;
+  position: relative;
+}
+
+.my-line .who {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: var(--muted);
+}
+
+.dialogue {
+  position: relative;
+  min-height: 110px;
+  padding: 22px 16px 14px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 3px solid var(--ink);
+  border-radius: 14px;
+  box-shadow: 0 4px 0 rgba(31, 29, 26, 0.15);
+  cursor: default;
+}
+
+.nametag {
+  position: absolute;
+  top: -16px;
+  left: 14px;
+  padding: 3px 14px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-weight: 800;
+  border-radius: 999px;
+  border: 2px solid var(--ink);
+}
+
+.dialogue-text {
+  margin: 0;
+  font-size: 1.08rem;
+  min-height: 3.2em;
+}
+
+.dialogue-text .caret {
+  animation: blink 1s steps(1) infinite;
+  color: var(--muted);
+}
+
+.dialogue-text .next-mark {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.dialogue-text.thinking .dot {
+  display: inline-block;
+  font-size: 1.8rem;
+  line-height: 1;
+  animation: bounce 1.2s infinite;
+}
+
+.dialogue-text.thinking .dot:nth-child(2) {
+  animation-delay: 0.2s;
+}
+
+.dialogue-text.thinking .dot:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+.dialogue .skip {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  min-height: 44px;
+  padding: 4px 10px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+@keyframes bounce {
+  0%,
+  60%,
+  100% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(-5px);
+  }
+}
+
+.messages.backlog {
+  margin-top: 12px;
+  padding: 12px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  max-height: 45vh;
+  overflow-y: auto;
+  flex: none;
+}
+
+/* 결과: 속마음 장면 */
+.inner-scene {
+  display: flex;
+  gap: 12px;
+  align-items: flex-end;
+  padding: 12px;
+  background: #ece8f3;
+  border-radius: 12px;
+}
+
+.inner-portrait {
+  width: 96px;
+  flex: none;
+}
+
+.fears.thoughts li {
+  position: relative;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 2px dashed #8a7fa8;
+  border-radius: 18px;
+  font-style: italic;
+  animation: thought-in 0.5s ease-out both;
+}
+
+@keyframes thought-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .stage-figure,
+  .fears.thoughts li,
+  .dialogue-text .caret,
+  .dialogue-text.thinking .dot {
+    animation: none;
+  }
+}

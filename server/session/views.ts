@@ -23,6 +23,13 @@ export function publicScenario(s: Scenario): PublicScenario {
     situation: s.situation,
     goals: s.goalOptions.map((g, index) => ({ index, label: g.label })),
     personalities: s.personalityOptions.map(publicPersonality),
+    profile: s.counterpartProfile
+      ? {
+          ageBand: s.counterpartProfile.ageBand,
+          gender: s.counterpartProfile.gender,
+          archetype: s.counterpartProfile.archetype,
+        }
+      : null,
   };
 }
 

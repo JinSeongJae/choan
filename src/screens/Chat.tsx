@@ -5,6 +5,8 @@ import { END_TEXT, MOOD } from "../mood";
 import type { SafetyNotice } from "../../shared/safety";
 import { SafetyPanel } from "./SafetyPanel";
 import { useSpeechInput } from "../speech";
+import { Stage } from "../vn/Stage";
+import { Dialogue } from "../vn/Dialogue";
 
 const MAX_LEN = 500;
 
@@ -27,6 +29,9 @@ export function Chat({
   const [ended, setEnded] = useState<PublicEnd | null>(initial.ended);
   const [safety, setSafety] = useState<SafetyNotice | null>(initial.safety);
   const [draft, setDraft] = useState("");
+  /** 장면(미연시) 화면인지, 예전 채팅 화면인지 */
+  const [vn, setVn] = useState(true);
+  const [logOpen, setLogOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
@@ -96,6 +101,9 @@ export function Chat({
   }
 
   const m = MOOD[mood];
+  const lastCounterpart = [...history].reverse().find((l) => l.speaker === "counterpart")?.text ?? "";
+  const lastUser = [...history].reverse().find((l) => l.speaker === "user")?.text ?? null;
+  const showLog = !vn || logOpen;
 
   return (
     <section className="chat" aria-label="대화">
@@ -141,20 +149,66 @@ export function Chat({
         </div>
       )}
 
-      <ol className="messages" aria-live="polite" aria-relevant="additions">
-        {history.map((line, i) => (
-          <li key={i} className={`msg ${line.speaker}`}>
-            <span className="who">{line.speaker === "user" ? `나(${scenario.userRole})` : scenario.counterpartRole}</span>
-            <p>{line.text}</p>
-          </li>
-        ))}
-        {sending && (
-          <li className="msg counterpart pending" aria-label={`${scenario.counterpartRole}가 대답을 생각하는 중`}>
-            <span className="who">{scenario.counterpartRole}</span>
-            <p aria-hidden="true">…</p>
-          </li>
+      <div className="view-tools">
+        {vn && (
+          <button
+            type="button"
+            className="secondary small"
+            aria-expanded={logOpen}
+            aria-controls="chat-log"
+            onClick={() => setLogOpen((o) => !o)}
+          >
+            <span aria-hidden="true">📜 </span>
+            {logOpen ? "대화 기록 닫기" : "대화 기록"}
+          </button>
         )}
-      </ol>
+        <button
+          type="button"
+          className="secondary small"
+          onClick={() => {
+            setVn((v) => !v);
+            setLogOpen(false);
+          }}
+        >
+          {vn ? "채팅 화면으로 보기" : "장면 화면으로 보기"}
+        </button>
+      </div>
+
+      {vn && (
+        <>
+          <Stage category={scenario.category} profile={scenario.profile} expression={mood} />
+          <Dialogue
+            name={scenario.counterpartRole}
+            line={lastCounterpart}
+            myName={`나(${scenario.userRole})`}
+            myLine={lastUser}
+            thinking={sending}
+          />
+        </>
+      )}
+
+      {showLog && (
+        <ol
+          id="chat-log"
+          className={`messages${vn ? " backlog" : ""}`}
+          aria-live={vn ? "off" : "polite"}
+          aria-relevant="additions"
+          aria-label="대화 기록"
+        >
+          {history.map((line, i) => (
+            <li key={i} className={`msg ${line.speaker}`}>
+              <span className="who">{line.speaker === "user" ? `나(${scenario.userRole})` : scenario.counterpartRole}</span>
+              <p>{line.text}</p>
+            </li>
+          ))}
+          {sending && !vn && (
+            <li className="msg counterpart pending" aria-label={`${scenario.counterpartRole}가 대답을 생각하는 중`}>
+              <span className="who">{scenario.counterpartRole}</span>
+              <p aria-hidden="true">…</p>
+            </li>
+          )}
+        </ol>
+      )}
       <div ref={endRef} className="chat-end" />
 
       {safety ? (

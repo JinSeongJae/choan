@@ -88,6 +88,7 @@ const FALLBACK_ALT: Record<MomentKind, string> = {
   emotional_only: "제 사정만 말씀드린 것 같아요. 구체적인 근거도 같이 말씀드릴게요.",
   too_indirect: "돌려 말하지 않고 말씀드릴게요. 제가 원하는 건 분명히 이겁니다.",
   honorific: "제가 말을 조심하지 못했네요. 다시 정중하게 말씀드리겠습니다.",
+  settled_early: "그 부분은 감사합니다. 다만 제 목표와는 아직 거리가 있어서, 한 가지만 더 말씀드려도 될까요?",
   missed: "제 말을 뒷받침할 근거를 하나 말씀드려도 될까요?",
 };
 
@@ -98,6 +99,7 @@ const FALLBACK_FEELING: Record<MomentKind, string> = {
   emotional_only: "마음은 알겠는데, 나도 들어 줄 명분이 있어야지.",
   too_indirect: "그래서 원하는 게 뭐지? 굳이 내가 먼저 꺼낼 필요는 없겠다.",
   honorific: "말투가 좀 거슬리네.",
+  settled_early: "여기서 받아들이네. 조금만 더 이야기했으면 더 줄 수도 있었는데.",
   missed: "그 얘기만으로는 내가 움직일 이유가 없는데.",
 };
 
@@ -137,7 +139,7 @@ export async function buildReport(s: Session, coach: Coach = llmCoach): Promise<
   const relStart = sc.hidden.initialRelationship;
   const quadrant = quadrantOf(goalMet, relStart, st.relationship);
 
-  const found = findMoments(s.log, sc);
+  const found = findMoments(s.log, sc, goal.target);
   let coached: CoachOutput | null = null;
   if (found.length > 0) {
     try {
@@ -168,7 +170,9 @@ export async function buildReport(s: Session, coach: Coach = llmCoach): Promise<
     (coached && clean(coached.summary, 300)) ||
     (moments.length > 0
       ? `${moments.length}번의 순간에서 대화가 밀렸어요. 아래에서 그 순간으로 돌아가 다시 해 볼 수 있어요.`
-      : "밀린 순간 없이 대화를 잘 이끌었어요.");
+      : goalMet
+        ? "밀린 순간 없이 대화를 잘 이끌었어요."
+        : "크게 밀린 순간은 없었지만 목표엔 닿지 못했어요. 위의 ‘움직일 수 있던 방법’ 중 못 한 것을 다음에 써 보세요.");
 
   const attempts = [...s.pastAttempts, summarizeAttempt(s)];
   const head = headlineOf({

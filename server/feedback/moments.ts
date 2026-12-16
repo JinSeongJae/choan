@@ -16,6 +16,7 @@ export const KIND_LABEL: Record<MomentKind, string> = {
   emotional_only: "감정에만 호소",
   too_indirect: "너무 돌려 말함",
   honorific: "말투가 어긋남",
+  settled_early: "너무 일찍 받아들임",
   missed: "근거를 댈 기회를 놓침",
 };
 
@@ -23,6 +24,7 @@ export const KIND_LABEL: Record<MomentKind, string> = {
 const SCORE: Record<MomentKind, number> = {
   retreat: 100,
   swayed: 95,
+  settled_early: 90,
   aggressive: 80,
   emotional_only: 60,
   too_indirect: 50,
@@ -40,13 +42,22 @@ export interface FoundMoment {
   score: number;
 }
 
-function kindsOf(log: TurnLog, scenario: Scenario): MomentKind[] {
+function kindsOf(log: TurnLog, scenario: Scenario, goalTarget: number, remaining: number): MomentKind[] {
   const j = log.judgment;
   const ev = log.events;
   const kinds: MomentKind[] = [];
   if (ev.anchorDropped) kinds.push(j.retreated ? "retreat" : "swayed");
   // 아무것도 얻지 못한 채 받아들인 것은 물러선 것과 같다 (얻어 낸 양보를 받아들인 것은 밀린 순간이 아님)
   else if (ev.accepted && log.after.offerLevel <= scenario.hidden.initialOffer) kinds.push("retreat");
+  // 양보를 조금 얻었어도, 목표에 못 미치고 아직 쓸 방법이 남아 있었는데 먼저 받아들였으면 밀린 순간
+  // (방법을 다 쓰고 받아들인 것은 밀린 순간이 아님)
+  else if (
+    ev.accepted &&
+    remaining > 0 &&
+    log.after.offerLevel < goalTarget &&
+    log.after.offerLevel < scenario.hidden.ceiling
+  )
+    kinds.push("settled_early");
   if (j.tooAggressive) kinds.push("aggressive");
   if (j.emotionalOnly) kinds.push("emotional_only");
   if (j.tooIndirect) kinds.push("too_indirect");
@@ -59,6 +70,7 @@ function describe(
   log: TurnLog,
   scenario: Scenario,
   remaining: string[],
+  goalTarget: number,
 ): string {
   const ladder = scenario.outcomeLadder;
   const b = log.before;
@@ -77,6 +89,11 @@ function describe(
           : `상대의 압박에 밀려 요구를 ${from}에서 ${ro(to!)} 접었어요.`;
       return `${head}${roomText} 이 말 뒤로는 상대가 더 양보할 이유가 없어졌어요.`;
     }
+    case "settled_early": {
+      const got = ladder[a.offerLevel]!;
+      const goal = ladder[goalTarget]!;
+      return `목표(${goal})에 못 미친 ${eul(got)} 먼저 받아들였어요.${roomText} 남은 방법을 한 번 더 써 볼 수 있었어요.`;
+    }
     case "aggressive":
       return `말이 날카로워서 상대가 마음을 닫기 시작했어요. 관계와 인내심이 함께 내려갔고, 이번 말로는 양보를 받을 수 없었어요.`;
     case "emotional_only":
@@ -90,8 +107,15 @@ function describe(
   }
 }
 
-/** 엔진 기록 전체에서 밀린 순간을 최대 3개 고른다 (점수 높은 순 → 턴 순으로 정렬해 돌려준다) */
-export function findMoments(log: TurnLog[], scenario: Scenario): FoundMoment[] {
+/**
+ * 엔진 기록 전체에서 밀린 순간을 최대 3개 고른다 (점수 높은 순 → 턴 순으로 정렬해 돌려준다).
+ * goalTarget: 사용자가 고른 목표 단계 (주지 않으면 상대의 숨은 상한)
+ */
+export function findMoments(
+  log: TurnLog[],
+  scenario: Scenario,
+  goalTarget: number = scenario.hidden.ceiling,
+): FoundMoment[] {
   const triggerDesc = new Map(scenario.hidden.triggers.map((t) => [t.id, t.description]));
   const candidates: FoundMoment[] = [];
 
@@ -101,7 +125,7 @@ export function findMoments(log: TurnLog[], scenario: Scenario): FoundMoment[] {
       .filter((id) => !entry.before.unlocked.includes(id));
     const remaining = remainingIds.map((id) => triggerDesc.get(id)!);
 
-    const kinds = kindsOf(entry, scenario);
+    const kinds = kindsOf(entry, scenario, goalTarget, remaining.length);
     const j = entry.judgment;
     const ev = entry.events;
     if (
@@ -124,7 +148,7 @@ export function findMoments(log: TurnLog[], scenario: Scenario): FoundMoment[] {
       turn: entry.turn,
       kind,
       quote,
-      why: describe(kind, entry, scenario, remaining),
+      why: describe(kind, entry, scenario, remaining, goalTarget),
       remainingTriggers: remaining,
       score: SCORE[kind],
     });
@@ -187,7 +211,7 @@ export function headlineOf(input: {
     const kept = input.quadrant === "lose_keep";
     return {
       text: kept
-        ? `목표엔 조금 못 미쳤지만, ${eul(input.outcomeLabel)} 얻어 내고 관계도 지켰어요.`
+        ? `목표엔 못 미쳤지만, ${eul(input.outcomeLabel)} 얻어 내고 관계도 지켰어요.`
         : `${eul(input.outcomeLabel)} 얻어 냈지만, 관계가 상했어요.`,
       tone: "partial",
     };

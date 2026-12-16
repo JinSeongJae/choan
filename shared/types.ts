@@ -29,6 +29,13 @@ export interface PublicPersonality {
   example: string;
 }
 
+/** 상대의 겉모습 (캐릭터 그림을 고르는 데만 쓴다. 숨은 조건 아님) */
+export interface CounterpartProfile {
+  ageBand: "20s" | "30s" | "40s" | "50s" | "60s" | "70s+";
+  gender: "female" | "male" | "unspecified";
+  archetype: string;
+}
+
 export interface PublicScenario {
   id: string;
   title: string;
@@ -39,6 +46,7 @@ export interface PublicScenario {
   situation: string;
   goals: { index: number; label: string }[];
   personalities: PublicPersonality[];
+  profile: CounterpartProfile | null;
 }
 
 export interface StartSessionRequest {
@@ -89,6 +97,7 @@ export type MomentKind =
   | "emotional_only" // 감정 호소만
   | "too_indirect" // 너무 돌려 말함
   | "honorific" // 말투 어긋남
+  | "settled_early" // 목표에 못 미친 채 먼저 받아들임
   | "missed"; // 근거·대안을 댈 기회를 놓침
 
 export interface Moment {
