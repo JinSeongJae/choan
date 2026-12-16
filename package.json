@@ -17,10 +17,12 @@
   "dependencies": {
     "@anthropic-ai/sdk": "^1.21.0",
     "@google/genai": "^3.10.0",
+    "@pixiv/three-vrm": "^3.6.1",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "three": "^0.187.0",
     "tsx": "^4.23.16",
     "zod": "^4.6.7"
   },
@@ -30,6 +32,7 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "@types/supertest": "^7.2.1",
+    "@types/three": "^0.187.0",
     "@vitejs/plugin-react": "^6.3.1",
     "concurrently": "^10.1.0",
     "supertest": "^7.3.2",
