@@ -1,5 +1,7 @@
 // 브라우저는 우리 서버(/api)만 부른다. LLM 키나 숨은 조건은 브라우저에 없다.
 import type {
+  CustomScenarioRequest,
+  CustomScenarioResponse,
   FeedbackReport,
   PublicScenario,
   SessionView,
@@ -35,6 +37,8 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   scenarios: () => call<PublicScenario[]>("/scenarios"),
+  customScenario: (req: CustomScenarioRequest) =>
+    call<CustomScenarioResponse>("/custom-scenarios", { method: "POST", body: JSON.stringify(req) }),
   start: (req: StartSessionRequest) =>
     call<SessionView>("/sessions", { method: "POST", body: JSON.stringify(req) }),
   session: (id: string) => call<SessionView>(`/sessions/${id}`),

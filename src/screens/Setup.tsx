@@ -1,6 +1,10 @@
 import { useEffect, useState } from "react";
 import type { PublicScenario, SessionView } from "../../shared/types";
 import { api } from "../api";
+import { CustomForm } from "./CustomForm";
+
+/** 라디오 목록에서 "내 상황 직접 넣기"를 가리키는 값 */
+const CUSTOM = "__custom__";
 
 export function Setup({ onStarted }: { onStarted: (s: SessionView) => void }) {
   const [scenarios, setScenarios] = useState<PublicScenario[] | null>(null);
@@ -9,6 +13,7 @@ export function Setup({ onStarted }: { onStarted: (s: SessionView) => void }) {
   const [goalIndex, setGoalIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
+  const [custom, setCustom] = useState<PublicScenario | null>(null);
 
   useEffect(() => {
     api
@@ -24,11 +29,19 @@ export function Setup({ onStarted }: { onStarted: (s: SessionView) => void }) {
       .catch((e: Error) => setError(e.message));
   }, []);
 
-  const scenario = scenarios?.find((s) => s.id === scenarioId);
+  const isCustom = scenarioId === CUSTOM;
+  const scenario = isCustom ? custom : scenarios?.find((s) => s.id === scenarioId);
 
   function pickScenario(id: string) {
-    const s = scenarios?.find((x) => x.id === id);
+    const s = id === CUSTOM ? custom : scenarios?.find((x) => x.id === id);
+    if (id !== CUSTOM) setCustom(null);
     setScenarioId(id);
+    setPersonality(s?.personalities[0]?.id ?? "");
+    setGoalIndex(0);
+  }
+
+  function customReady(s: PublicScenario | null) {
+    setCustom(s);
     setPersonality(s?.personalities[0]?.id ?? "");
     setGoalIndex(0);
   }
@@ -89,8 +102,24 @@ export function Setup({ onStarted }: { onStarted: (s: SessionView) => void }) {
               </span>
             </label>
           ))}
+          <label className="choice custom-choice">
+            <input
+              type="radio"
+              name="scenario"
+              value={CUSTOM}
+              checked={isCustom}
+              onChange={() => pickScenario(CUSTOM)}
+            />
+            <span>
+              <strong>
+                <span aria-hidden="true">✍️ </span>내 상황 직접 넣기
+              </strong>
+              <small>내 고민을 적으면 AI가 연습 상황을 만들어 드려요</small>
+            </span>
+          </label>
         </div>
-        {scenario && (
+        {isCustom && <CustomForm onReady={customReady} />}
+        {scenario && !isCustom && (
           <p className="situation">
             {scenario.situation}
             <br />

@@ -1,3 +1,4 @@
+import { eul, eun, ga, ro } from "../../shared/josa";
 import type { ChatLine } from "../../shared/types";
 import type { PersonalityId } from "../../shared/personalities";
 import type { ActingDirective } from "../engine/engine";
@@ -36,11 +37,18 @@ export function cleanLine(raw: string, counterpartRole: string): string {
   return t.replace(/\s*\n+\s*/g, " ").trim();
 }
 
+/** {offer} 바로 뒤의 조사를 받침에 맞게 고른다 ("(으)로", "을", "를" 등 무엇이 적혀 있어도) */
+const OFFER_RE = /\{offer\}(\(으\)로|으로|로|\(을\)를|\(를\)|을|를|\(은\)는|은|는|\(이\)가|이|가)?/g;
+
 export function fallbackLine(scenario: Scenario, directive: ActingDirective): string {
-  return scenario.fallbackLines[directive.stance].replaceAll(
-    "{offer}",
-    scenario.outcomeLadder[directive.allowedOffer] ?? "",
-  );
+  const label = scenario.outcomeLadder[directive.allowedOffer] ?? "";
+  return scenario.fallbackLines[directive.stance].replace(OFFER_RE, (_m, p?: string) => {
+    if (!p) return label;
+    if (p.endsWith("로")) return ro(label);
+    if (p.endsWith("를") || p === "을") return eul(label);
+    if (p.endsWith("는") || p === "은") return eun(label);
+    return ga(label);
+  });
 }
 
 /** 대사 생성 → 가드 검사 → 걸리면 1회 재생성 → 그래도 걸리면 안전한 기본 대사 */

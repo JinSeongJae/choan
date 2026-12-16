@@ -180,4 +180,16 @@ describe("인용문과 판정 정리", () => {
     expect(out.requestedLevel).toBeNull();
     expect(out.quote).toBe("");
   });
+
+  it("양보 조건을 충족했으면 '감정에만 호소'가 아니다 (솔직한 사정 설명 같은 조건이 막히지 않게)", () => {
+    const holiday = getScenario("holiday");
+    const met = sanitizeJudgment(
+      { ...neutralJudgment(), triggersMet: ["honest_reason"], emotionalOnly: true },
+      holiday,
+      "솔직히 말하면 그 주에 회사 일이 몰려서 못 가요.",
+    );
+    expect(met.emotionalOnly).toBe(false);
+    const notMet = sanitizeJudgment({ ...neutralJudgment(), emotionalOnly: true }, holiday, "엄마 나도 힘들어");
+    expect(notMet.emotionalOnly).toBe(true);
+  });
 });

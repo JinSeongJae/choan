@@ -170,6 +170,12 @@ export function Result({
 
       <section className="reveal" aria-labelledby="reveal-title">
         <h3 id="reveal-title">숨은 조건 공개</h3>
+        {session.scenario.custom && (
+          <p className="setup-help">
+            <span aria-hidden="true">🤖 </span>
+            적어 주신 상황을 바탕으로 AI가 만든 가상의 조건과 속마음이에요. 실제 상대의 마음과는 다를 수 있어요.
+          </p>
+        )}
         <p className="ceiling">
           {eun(cp)} 사실 <strong>{reveal.ceilingLabel}</strong>까지 가능했어요.
         </p>

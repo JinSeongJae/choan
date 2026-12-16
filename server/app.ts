@@ -1,7 +1,7 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
 import { PERSONALITY_IDS } from "../shared/personalities";
-import type { ApiErrorBody, ChatLine, TurnResponse } from "../shared/types";
+import type { ApiErrorBody, ChatLine, CustomScenarioResponse, TurnResponse } from "../shared/types";
 import { initState, step } from "./engine/engine";
 import { resolveRules } from "./engine/rules";
 import { loadScenarios } from "./scenarios/loader";
@@ -13,12 +13,18 @@ import { detectRiskKeywords } from "./safety/detect";
 import { safetyNotice, type SafetyCategory } from "../shared/safety";
 import { buildReport, llmCoach, type Coach } from "./feedback/report";
 import { moodOf, publicScenario, sessionView } from "./session/views";
+import { llmGenerateScenario, toScenario, type ScenarioGenerator } from "./custom/generate";
+import { CustomScenarioStore } from "./custom/store";
+import { eul, eun } from "../shared/josa";
+import { detectPersonalInfo } from "./custom/privacy";
 
 export interface AppDeps {
   judge: (input: JudgeInput) => Promise<JudgeOutput>;
   act: (input: ActInput) => Promise<ActOutput>;
   store: SessionStore;
   coach: Coach;
+  generateScenario: ScenarioGenerator;
+  customScenarios: CustomScenarioStore;
 }
 
 export const MAX_UTTERANCE = 500;
@@ -35,6 +41,20 @@ const TurnBody = z.object({
 
 const RewindBody = z.object({ turn: z.number().int().min(1) });
 
+const field = (label: string, max: number) =>
+  z
+    .string()
+    .trim()
+    .min(1, `${eul(label)} 입력해 주세요`)
+    .max(max, `${eun(label)} ${max}자 이내로 써 주세요`);
+
+const CustomBody = z.object({
+  counterpart: field("상대", 30),
+  relationship: field("관계", 80),
+  situation: field("상황", 600).refine((s) => s.length >= 10, "상황을 조금 더 자세히 써 주세요 (10자 이상)"),
+  want: field("원하는 것", 150),
+});
+
 class HttpError extends Error {
   constructor(
     public status: number,
@@ -50,6 +70,8 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     act,
     store: new SessionStore(),
     coach: llmCoach,
+    generateScenario: llmGenerateScenario,
+    customScenarios: new CustomScenarioStore(),
     ...partial,
   };
   const scenarios = loadScenarios();
@@ -68,10 +90,71 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     res.json(list.map(publicScenario));
   });
 
+  // 내 상황 직접 넣기: 입력 검사 → AI로 상황 만들기 → 검증 → 공개 정보만 돌려준다
+  let generating = 0;
+  app.post("/api/custom-scenarios", async (req, res) => {
+    const body = CustomBody.safeParse(req.body);
+    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "입력이 올바르지 않습니다");
+    const input = body.data;
+    const all = [input.counterpart, input.relationship, input.situation, input.want].join("\n");
+
+    const pii = detectPersonalInfo(all);
+    if (pii) throw new HttpError(400, pii);
+
+    const safety = (category: SafetyCategory): CustomScenarioResponse => {
+      console.warn(`[safety] 상황 만들기 중단: ${category}`);
+      return { scenario: null, openingLine: null, safety: safetyNotice(category) };
+    };
+    const keywordRisk = detectRiskKeywords(all);
+    if (keywordRisk) {
+      res.json(safety(keywordRisk));
+      return;
+    }
+
+    // 비용과 부하를 막는 최소한의 제한 (서버 전체 동시 생성 수)
+    if (generating >= 3) throw new HttpError(429, "지금 상황을 만드는 사람이 많아요. 잠시 후 다시 시도해 주세요");
+    generating++;
+    try {
+      for (let attempt = 1; attempt <= 2; attempt++) {
+        let gen;
+        try {
+          gen = await deps.generateScenario(input);
+        } catch (e) {
+          console.error("[custom] 생성 실패:", e instanceof Error ? e.message : e);
+          gen = null;
+        }
+        if (!gen) continue;
+        if (gen.risk !== "none") {
+          res.json(safety(gen.risk));
+          return;
+        }
+        if (gen.unusable) {
+          throw new HttpError(422, gen.unusableReason.trim() || "이 내용으로는 대화 연습 상황을 만들기 어려워요. 다르게 써 주세요");
+        }
+        const scenario = toScenario(gen);
+        if (!scenario) {
+          console.warn(`[custom] ${attempt}번째 결과가 검증을 통과하지 못함`);
+          continue;
+        }
+        deps.customScenarios.add(scenario);
+        const out: CustomScenarioResponse = {
+          scenario: publicScenario(scenario),
+          openingLine: scenario.openingLine,
+          safety: null,
+        };
+        res.status(201).json(out);
+        return;
+      }
+      throw new HttpError(502, "연습 상황을 만들지 못했어요. 잠시 후 다시 시도해 주세요");
+    } finally {
+      generating--;
+    }
+  });
+
   app.post("/api/sessions", (req, res) => {
     const body = StartBody.safeParse(req.body);
     if (!body.success) throw new HttpError(400, "설정 값이 올바르지 않습니다");
-    const scenario = scenarios.get(body.data.scenarioId);
+    const scenario = scenarios.get(body.data.scenarioId) ?? deps.customScenarios.get(body.data.scenarioId);
     if (!scenario) throw new HttpError(404, "없는 상황입니다");
     if (!scenario.personalityOptions.includes(body.data.personality)) {
       throw new HttpError(400, "이 상황에서 고를 수 없는 성격입니다");

@@ -47,7 +47,22 @@ export interface PublicScenario {
   goals: { index: number; label: string }[];
   personalities: PublicPersonality[];
   profile: CounterpartProfile | null;
+  /** 사용자가 직접 넣은 상황을 AI가 만든 것이면 true */
+  custom: boolean;
 }
+
+/** 내 상황 직접 넣기: 짧은 칸 4개 */
+export interface CustomScenarioRequest {
+  counterpart: string;
+  relationship: string;
+  situation: string;
+  want: string;
+}
+
+/** 만든 상황의 미리보기 (공개 정보만). 위험 신호가 보이면 safety만 온다. */
+export type CustomScenarioResponse =
+  | { scenario: PublicScenario; openingLine: string; safety: null }
+  | { scenario: null; openingLine: null; safety: SafetyNotice };
 
 export interface StartSessionRequest {
   scenarioId: string;

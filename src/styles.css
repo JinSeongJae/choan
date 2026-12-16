@@ -1285,3 +1285,89 @@ button.small {
     margin: 0 0 2px;
   }
 }
+
+/* ---------- 내 상황 직접 넣기 ---------- */
+
+.custom-choice {
+  border-style: dashed;
+}
+
+.custom-form,
+.custom-preview {
+  margin-top: 12px;
+  padding: 14px;
+  background: var(--surface);
+  border: 2px solid var(--accent);
+  border-radius: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field label {
+  font-weight: 700;
+}
+
+.field input,
+.field textarea {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  resize: vertical;
+}
+
+.field .count {
+  align-self: flex-end;
+  color: var(--muted);
+}
+
+.custom-preview h3 {
+  margin: 0;
+}
+
+.preview-scene {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+}
+
+.preview-scene .portrait {
+  width: 90px;
+  flex: none;
+}
+
+.preview-line {
+  margin: 0;
+  padding: 10px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 12px;
+  background: var(--bg);
+}
+
+.nametag-inline {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 0 8px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 800;
+}
+
+/* 내 말 줄은 두 줄까지만 (전체는 대화 기록에서) — 휴대폰에서 캐릭터를 가리지 않게 */
+.my-line {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}

@@ -22,14 +22,20 @@ export interface JudgeOutput {
   cached: boolean;
 }
 
-/** LLM 판정을 코드로 한 번 더 정리한다: 없는 조건 id 제거, 단계 범위 확인, 인용문 원문 대조 */
+/**
+ * LLM 판정을 코드로 한 번 더 정리한다: 없는 조건 id 제거, 단계 범위 확인, 인용문 원문 대조.
+ * 양보 조건을 하나라도 충족했으면 "감정에만 호소"가 아니다 (조건이 "솔직한 사정 설명"처럼 감정적인 행동이어도).
+ * 그러지 않으면 엔진이 그 조건을 무시해서, 시킨 대로 했는데도 상대가 움직이지 않는다.
+ */
 export function sanitizeJudgment(raw: Judgment, scenario: Scenario, utterance: string): Judgment {
   const valid = new Set(scenario.hidden.triggers.map((t) => t.id));
   const top = scenario.outcomeLadder.length - 1;
   const lvl = raw.requestedLevel;
+  const triggersMet = [...new Set(raw.triggersMet.filter((id) => valid.has(id)))].sort();
   return {
     ...raw,
-    triggersMet: [...new Set(raw.triggersMet.filter((id) => valid.has(id)))].sort(),
+    triggersMet,
+    emotionalOnly: raw.emotionalOnly && triggersMet.length === 0,
     requestedLevel: lvl !== null && Number.isInteger(lvl) && lvl >= 0 && lvl <= top ? lvl : null,
     quote: verifyQuote(raw.quote, utterance),
   };

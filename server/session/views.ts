@@ -13,6 +13,7 @@ export function publicPersonality(id: PersonalityId): PublicPersonality {
 }
 
 export function publicScenario(s: Scenario): PublicScenario {
+  const custom = s.id.startsWith("custom-");
   return {
     id: s.id,
     title: s.title,
@@ -30,6 +31,7 @@ export function publicScenario(s: Scenario): PublicScenario {
           archetype: s.counterpartProfile.archetype,
         }
       : null,
+    custom,
   };
 }
 

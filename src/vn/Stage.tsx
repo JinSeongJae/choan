@@ -29,7 +29,24 @@ function Backdrop({ category }: { category: string }) {
       </svg>
     );
   }
-  if (category === "이웃") {
+  if (category === "연인·친구") {
+    // 카페
+    return (
+      <svg className="backdrop" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+        <rect width={400} height={240} fill="#efe2d0" />
+        <rect x={24} y={28} width={120} height={100} rx={8} fill="#cfe0e8" stroke="#8b6b4f" strokeWidth={6} />
+        <path d="M84 28 V128" stroke="#8b6b4f" strokeWidth={4} />
+        <g fill="#7a5a40">
+          <rect x={270} y={40} width={6} height={40} />
+          <path d="M252 80 h42 l-8 22 h-26 z" />
+        </g>
+        <circle cx={273} cy={92} r={5} fill="#ffd98a" />
+        <rect y={186} width={400} height={54} fill="#a87d57" />
+        <rect x={150} y={176} width={100} height={12} rx={4} fill="#6f4f36" />
+      </svg>
+    );
+  }
+  if (category === "이웃" || category === "거래·서비스") {
     return (
       <svg className="backdrop" viewBox="0 0 400 240" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
         <rect width={400} height={240} fill="#e4e2dc" />
