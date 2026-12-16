@@ -1,3 +1,4 @@
+import { ga } from "../../shared/josa";
 import { useTypewriter } from "./Stage";
 
 /** 미연시식 대사창: 이름표 + 한 자씩 나오는 대사. 스크린리더에는 대사 전체를 한 번에 읽어 준다. */
@@ -26,7 +27,7 @@ export function Dialogue({
       <div className="dialogue" onClick={tw.done ? undefined : tw.skip}>
         <span className="nametag">{name}</span>
         {thinking ? (
-          <p className="dialogue-text thinking" aria-label={`${name}가 대답을 생각하는 중`}>
+          <p className="dialogue-text thinking" aria-label={`${ga(name)} 대답을 생각하는 중`}>
             <span aria-hidden="true">
               <span className="dot">·</span>
               <span className="dot">·</span>

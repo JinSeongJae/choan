@@ -7,6 +7,7 @@ import { SafetyPanel } from "./SafetyPanel";
 import { useSpeechInput } from "../speech";
 import { Stage } from "../vn/Stage";
 import { Dialogue } from "../vn/Dialogue";
+import { ga } from "../../shared/josa";
 
 const MAX_LEN = 500;
 
@@ -29,7 +30,7 @@ export function Chat({
   const [ended, setEnded] = useState<PublicEnd | null>(initial.ended);
   const [safety, setSafety] = useState<SafetyNotice | null>(initial.safety);
   const [draft, setDraft] = useState("");
-  /** 장면(미연시) 화면인지, 예전 채팅 화면인지 */
+  /** 장면 화면인지, 채팅 화면인지 */
   const [vn, setVn] = useState(true);
   const [logOpen, setLogOpen] = useState(false);
   const [sending, setSending] = useState(false);
@@ -41,12 +42,23 @@ export function Chat({
   const remaining = Math.max(0, maxTurns - turn);
 
   useEffect(() => {
-    endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
-  }, [history, sending]);
+    if (!vn || logOpen) endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
+  }, [history, sending, vn, logOpen]);
 
   useEffect(() => {
     if (!ended && !sending) inputRef.current?.focus();
   }, [ended, sending]);
+
+  // 입력칸 높이를 글 길이에 맞춘다 (최대 4줄)
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    // 테두리(위아래 2px씩)까지 더해야 스크롤바가 생기지 않는다
+    const h = el.scrollHeight + 4;
+    el.style.height = `${Math.min(h, 120)}px`;
+    el.style.overflowY = h > 120 ? "auto" : "hidden";
+  }, [draft]);
 
   // 음성 입력: 말한 내용은 입력칸에만 채운다 (자동 전송 없음). 말하기 시작할 때 이미 쓴 글 뒤에 붙인다.
   const speechBase = useRef("");
@@ -107,26 +119,39 @@ export function Chat({
 
   return (
     <section className="chat" aria-label="대화">
-      <div className="chat-status">
-        <div>
-          <strong>{scenario.title}</strong>
+      <div className="chat-bar">
+        <div className="who-block">
+          <strong>{scenario.counterpartRole}</strong>
           <small>
-            {scenario.counterpartRole} · {personality.label} · 목표: {initial.goalLabel}
+            {personality.label} · 목표 {initial.goalLabel}
           </small>
         </div>
-        <div className="status-right">
-          {!safety && <span className="mood" role="img" aria-label={`상대 표정: ${m.text}`} title={m.text}>
-            <span aria-hidden="true" className="mood-icon">
-              {m.icon}
-            </span>
+        {!safety && (
+          <span className="mood-chip" role="img" aria-label={`상대 표정: ${m.text}`} title={m.text}>
+            <span aria-hidden="true">{m.icon}</span>
             <span className="mood-text" aria-hidden="true">
               {m.text}
             </span>
-          </span>}
-          <span className="turns" aria-label={`${turn}번째 턴, ${remaining}턴 남음`}>
-            {turn}/{maxTurns}턴 · 남은 {remaining}턴
           </span>
-        </div>
+        )}
+        <span className="turn-chip" aria-label={`${turn}번째 턴, ${remaining}턴 남음`}>
+          남은 {remaining}턴
+        </span>
+        <Menu
+          items={[
+            ...(vn
+              ? [{ label: logOpen ? "대화 기록 닫기" : "대화 기록 보기", run: () => setLogOpen((o) => !o) }]
+              : []),
+            {
+              label: vn ? "채팅 화면으로 보기" : "장면 화면으로 보기",
+              run: () => {
+                setVn((v) => !v);
+                setLogOpen(false);
+              },
+            },
+            { label: "그만하고 처음으로", run: onRestart },
+          ]}
+        />
       </div>
 
       {initial.rewoundFrom !== null && (
@@ -137,7 +162,7 @@ export function Chat({
           </p>
           {hint && (
             <details>
-              <summary>지난번에 밀린 말과 힌트 보기</summary>
+              <summary>지난번에 밀린 말과 힌트</summary>
               <p className="was">지난번: “{hint.quote}”</p>
               <ul>
                 {hint.alternatives.map((a, i) => (
@@ -149,42 +174,17 @@ export function Chat({
         </div>
       )}
 
-      <div className="view-tools">
-        {vn && (
-          <button
-            type="button"
-            className="secondary small"
-            aria-expanded={logOpen}
-            aria-controls="chat-log"
-            onClick={() => setLogOpen((o) => !o)}
-          >
-            <span aria-hidden="true">📜 </span>
-            {logOpen ? "대화 기록 닫기" : "대화 기록"}
-          </button>
-        )}
-        <button
-          type="button"
-          className="secondary small"
-          onClick={() => {
-            setVn((v) => !v);
-            setLogOpen(false);
-          }}
-        >
-          {vn ? "채팅 화면으로 보기" : "장면 화면으로 보기"}
-        </button>
-      </div>
-
       {vn && (
-        <>
+        <div className="scene">
           <Stage category={scenario.category} profile={scenario.profile} expression={mood} />
           <Dialogue
             name={scenario.counterpartRole}
             line={lastCounterpart}
-            myName={`나(${scenario.userRole})`}
+            myName="나"
             myLine={lastUser}
             thinking={sending}
           />
-        </>
+        </div>
       )}
 
       {showLog && (
@@ -197,12 +197,12 @@ export function Chat({
         >
           {history.map((line, i) => (
             <li key={i} className={`msg ${line.speaker}`}>
-              <span className="who">{line.speaker === "user" ? `나(${scenario.userRole})` : scenario.counterpartRole}</span>
+              <span className="who">{line.speaker === "user" ? "나" : scenario.counterpartRole}</span>
               <p>{line.text}</p>
             </li>
           ))}
           {sending && !vn && (
-            <li className="msg counterpart pending" aria-label={`${scenario.counterpartRole}가 대답을 생각하는 중`}>
+            <li className="msg counterpart pending" aria-label={`${ga(scenario.counterpartRole)} 대답을 생각하는 중`}>
               <span className="who">{scenario.counterpartRole}</span>
               <p aria-hidden="true">…</p>
             </li>
@@ -219,14 +219,12 @@ export function Chat({
             <span aria-hidden="true">{m.icon} </span>
             {END_TEXT[ended]}
           </p>
-          <div className="row">
-            <button type="button" className="secondary" onClick={onRestart}>
-              처음으로
-            </button>
-            <button type="button" className="primary" onClick={onFinished} autoFocus>
-              결과와 숨은 조건 보기
-            </button>
-          </div>
+          <button type="button" className="primary wide" onClick={onFinished} autoFocus>
+            결과와 숨은 조건 보기
+          </button>
+          <button type="button" className="text-button" onClick={onRestart}>
+            처음으로
+          </button>
         </div>
       ) : (
         <form
@@ -241,20 +239,6 @@ export function Chat({
               {error}
             </p>
           )}
-          <label htmlFor="utterance" className="sr-only">
-            {scenario.counterpartRole}에게 할 말
-          </label>
-          <textarea
-            id="utterance"
-            ref={inputRef}
-            value={draft}
-            maxLength={MAX_LEN}
-            rows={2}
-            placeholder={`${scenario.counterpartRole}에게 할 말을 입력하세요 (Enter 보내기, Shift+Enter 줄바꿈)`}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={onKeyDown}
-            disabled={sending}
-          />
           {speech.error && (
             <p role="alert" className="error">
               {speech.error}
@@ -262,33 +246,119 @@ export function Chat({
           )}
           {speech.listening && (
             <p className="listening" role="status">
-              <span aria-hidden="true">🔴 </span>듣고 있어요. 다 말했으면 "말하기 끝"을 누르고, 내용을 확인한 뒤 보내 주세요.
+              <span aria-hidden="true">🔴 </span>듣고 있어요. 다 말했으면 ⏹을 누르고, 내용을 확인한 뒤 보내 주세요.
             </p>
           )}
-          <div className="row">
-            <small aria-live="off">
-              {draft.length}/{MAX_LEN}
-            </small>
-            <div className="actions">
-              {speech.supported && (
-                <button
-                  type="button"
-                  className={`secondary mic${speech.listening ? " on" : ""}`}
-                  onClick={toggleSpeech}
-                  disabled={sending}
-                  aria-pressed={speech.listening}
-                >
-                  <span aria-hidden="true">{speech.listening ? "⏹ " : "🎤 "}</span>
-                  {speech.listening ? "말하기 끝" : "말로 입력"}
-                </button>
-              )}
-              <button type="submit" className="primary" disabled={sending || !draft.trim()}>
-                {sending ? "기다리는 중…" : "보내기"}
+          <div className="input-row">
+            {speech.supported && (
+              <button
+                type="button"
+                className={`icon-button${speech.listening ? " on" : ""}`}
+                onClick={toggleSpeech}
+                disabled={sending}
+                aria-pressed={speech.listening}
+                aria-label={speech.listening ? "말하기 끝" : "말로 입력"}
+                title={speech.listening ? "말하기 끝" : "말로 입력"}
+              >
+                <span aria-hidden="true">{speech.listening ? "⏹" : "🎤"}</span>
               </button>
-            </div>
+            )}
+            <label htmlFor="utterance" className="sr-only">
+              {scenario.counterpartRole}에게 할 말
+            </label>
+            <textarea
+              id="utterance"
+              ref={inputRef}
+              value={draft}
+              maxLength={MAX_LEN}
+              rows={1}
+              placeholder={`${scenario.counterpartRole}에게 할 말`}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={onKeyDown}
+              disabled={sending}
+              aria-describedby="utterance-help"
+            />
+            <button
+              type="submit"
+              className="send-button"
+              disabled={sending || !draft.trim()}
+              aria-label={sending ? "기다리는 중" : "보내기"}
+              title="보내기"
+            >
+              <span aria-hidden="true">{sending ? "…" : "↑"}</span>
+            </button>
           </div>
+          <p id="utterance-help" className="input-help">
+            Enter 보내기 · Shift+Enter 줄바꿈
+            {draft.length > MAX_LEN - 100 && (
+              <span>
+                {" "}
+                · {draft.length}/{MAX_LEN}
+              </span>
+            )}
+          </p>
         </form>
       )}
     </section>
+  );
+}
+
+/** 오른쪽 위 ⋯ 메뉴. Esc나 바깥을 누르면 닫힌다 */
+function Menu({ items }: { items: { label: string; run: () => void }[] }) {
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setOpen(false);
+        button.current?.focus();
+      }
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    box.current?.querySelector<HTMLButtonElement>(".menu-list button")?.focus();
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  return (
+    <div className="menu" ref={box}>
+      <button
+        ref={button}
+        type="button"
+        className="icon-button plain"
+        aria-haspopup="true"
+        aria-expanded={open}
+        aria-label="메뉴"
+        onClick={() => setOpen((o) => !o)}
+      >
+        <span aria-hidden="true">⋯</span>
+      </button>
+      {open && (
+        <ul className="menu-list">
+          {items.map((it) => (
+            <li key={it.label}>
+              <button
+                type="button"
+                onClick={() => {
+                  setOpen(false);
+                  it.run();
+                }}
+              >
+                {it.label}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
   );
 }

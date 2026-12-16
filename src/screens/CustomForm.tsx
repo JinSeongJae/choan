@@ -3,6 +3,7 @@ import type { CustomScenarioRequest, PublicScenario } from "../../shared/types";
 import type { SafetyNotice } from "../../shared/safety";
 import { api } from "../api";
 import { Portrait } from "../vn/Portrait";
+import { Avatar3D, useCharacterSource } from "../vn/Character";
 import { SafetyPanel } from "./SafetyPanel";
 
 const FIELDS: {
@@ -26,14 +27,29 @@ const FIELDS: {
 
 const EMPTY: CustomScenarioRequest = { counterpart: "", relationship: "", situation: "", want: "" };
 
+// 이전 단계로 돌아왔다 다시 들어와도 적은 내용이 남아 있게 (서버로는 만들기를 누를 때만 보냄)
+let savedForm: CustomScenarioRequest = EMPTY;
+let savedOpening: string | null = null;
+
 /** 내 상황 직접 넣기: 입력 → AI가 상황 만들기 → 미리보기. 준비되면 onReady로 상황을 넘긴다. */
-export function CustomForm({ onReady }: { onReady: (s: PublicScenario | null) => void }) {
-  const [form, setForm] = useState<CustomScenarioRequest>(EMPTY);
+export function CustomForm({
+  initial,
+  onReady,
+}: {
+  initial: PublicScenario | null;
+  onReady: (s: PublicScenario | null) => void;
+}) {
+  const [form, setFormState] = useState<CustomScenarioRequest>(savedForm);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [preview, setPreview] = useState<{ scenario: PublicScenario; openingLine: string } | null>(null);
+  const [preview, setPreview] = useState<PublicScenario | null>(initial);
+  const [opening, setOpening] = useState<string | null>(initial ? savedOpening : null);
   const [safety, setSafety] = useState<SafetyNotice | null>(null);
 
+  const setForm = (f: CustomScenarioRequest) => {
+    savedForm = f;
+    setFormState(f);
+  };
   const filled = FIELDS.every((f) => form[f.key].trim().length > 0);
 
   async function generate() {
@@ -48,7 +64,9 @@ export function CustomForm({ onReady }: { onReady: (s: PublicScenario | null) =>
         setSafety(r.safety);
         return;
       }
-      setPreview({ scenario: r.scenario, openingLine: r.openingLine });
+      savedOpening = r.openingLine;
+      setOpening(r.openingLine);
+      setPreview(r.scenario);
       onReady(r.scenario);
     } catch (e) {
       setError((e as Error).message);
@@ -75,30 +93,14 @@ export function CustomForm({ onReady }: { onReady: (s: PublicScenario | null) =>
   }
 
   if (preview) {
-    const s = preview.scenario;
     return (
       <div className="custom-preview" aria-live="polite">
-        <p className="eyebrow">AI가 만든 연습 상황</p>
-        <h3>{s.title}</h3>
-        <p className="situation">
-          {s.situation}
-          <br />
-          <small>
-            나: {s.userRole} / 상대: {s.counterpartRole} · {s.relationship}
-          </small>
-        </p>
-        <div className="preview-scene">
-          <Portrait profile={s.profile} expression="neutral" />
-          <p className="preview-line">
-            <span className="nametag-inline">{s.counterpartRole}</span>“{preview.openingLine}”
-          </p>
-        </div>
-        <p className="setup-help">상대가 속으로 무엇에 움직일지는 대화가 끝난 뒤에 공개돼요.</p>
-        <div className="row">
-          <button type="button" className="secondary small" onClick={edit}>
+        <Preview scenario={preview} opening={opening} />
+        <div className="inline-actions">
+          <button type="button" className="text-button" onClick={edit}>
             내용 고치기
           </button>
-          <button type="button" className="secondary small" onClick={() => void generate()} disabled={loading}>
+          <button type="button" className="text-button" onClick={() => void generate()} disabled={loading}>
             {loading ? "다시 만드는 중…" : "다시 만들기"}
           </button>
         </div>
@@ -113,10 +115,10 @@ export function CustomForm({ onReady }: { onReady: (s: PublicScenario | null) =>
 
   return (
     <div className="custom-form">
-      <p className="notice" role="note">
+      <p className="hint">
         <span aria-hidden="true">🔒 </span>
-        실제 이름, 회사 이름, 연락처는 쓰지 마세요. “팀장”, “어머니”처럼 역할로 써 주세요. 적은 내용은 연습 상황을 만들기
-        위해 AI(Google Gemini)로 보내지고, 따로 저장하지 않아요.
+        실제 이름, 회사 이름, 연락처는 쓰지 말고 “팀장”, “어머니”처럼 역할로 써 주세요. 적은 내용은 연습 상황을 만들기 위해
+        AI(Google Gemini)로 보내지고, 따로 저장하지 않아요.
       </p>
       {FIELDS.map((f) => {
         const id = `custom-${f.key}`;
@@ -128,7 +130,7 @@ export function CustomForm({ onReady }: { onReady: (s: PublicScenario | null) =>
           disabled: loading,
           "aria-describedby": `${id}-count`,
           onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-            setForm((x) => ({ ...x, [f.key]: e.target.value })),
+            setForm({ ...form, [f.key]: e.target.value }),
         };
         return (
           <div key={f.key} className="field">
@@ -145,9 +147,48 @@ export function CustomForm({ onReady }: { onReady: (s: PublicScenario | null) =>
           {error}
         </p>
       )}
-      <button type="button" className="primary" onClick={() => void generate()} disabled={!filled || loading} aria-busy={loading}>
+      <button
+        type="button"
+        className="secondary wide"
+        onClick={() => void generate()}
+        disabled={!filled || loading}
+        aria-busy={loading}
+      >
         {loading ? "연습 상황을 만드는 중… (10~20초)" : "연습 상황 만들기"}
       </button>
     </div>
+  );
+}
+
+function Preview({ scenario: s, opening }: { scenario: PublicScenario; opening: string | null }) {
+  const character = useCharacterSource(s.profile);
+  return (
+    <>
+      <p className="eyebrow">AI가 만든 연습 상황</p>
+      <h3>{s.title}</h3>
+      <div className="preview-scene">
+        <div className="preview-figure">
+          {character ? (
+            <Avatar3D source={character} profile={s.profile} expression="neutral" />
+          ) : (
+            <div className="stage-figure">
+              <Portrait profile={s.profile} expression="neutral" />
+            </div>
+          )}
+        </div>
+        {opening && (
+          <p className="bubble">
+            <strong>{s.counterpartRole}</strong>“{opening}”
+          </p>
+        )}
+      </div>
+      <p className="situation">
+        {s.situation}
+        <small>
+          나: {s.userRole} / 상대: {s.counterpartRole} · {s.relationship}
+        </small>
+      </p>
+      <p className="fine">상대가 속으로 무엇에 움직일지는 대화가 끝난 뒤에 공개돼요.</p>
+    </>
   );
 }

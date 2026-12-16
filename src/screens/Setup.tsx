@@ -1,53 +1,55 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PublicScenario, SessionView } from "../../shared/types";
 import { api } from "../api";
 import { CustomForm } from "./CustomForm";
+import { eun } from "../../shared/josa";
 
-/** 라디오 목록에서 "내 상황 직접 넣기"를 가리키는 값 */
-const CUSTOM = "__custom__";
+/** 단계: 상황 → (내 상황 직접 넣기) → 상대 성격 → 목표 */
+type Step = "scenario" | "custom" | "personality" | "goal";
+
+const STEP_NO: Record<Step, number> = { scenario: 1, custom: 1, personality: 2, goal: 3 };
 
 export function Setup({ onStarted }: { onStarted: (s: SessionView) => void }) {
   const [scenarios, setScenarios] = useState<PublicScenario[] | null>(null);
-  const [scenarioId, setScenarioId] = useState<string>("");
-  const [personality, setPersonality] = useState<string>("");
+  const [step, setStep] = useState<Step>("scenario");
+  const [scenario, setScenario] = useState<PublicScenario | null>(null);
+  const [custom, setCustom] = useState<PublicScenario | null>(null);
+  const [personality, setPersonality] = useState("");
   const [goalIndex, setGoalIndex] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [starting, setStarting] = useState(false);
-  const [custom, setCustom] = useState<PublicScenario | null>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const firstRender = useRef(true);
 
   useEffect(() => {
     api
       .scenarios()
-      .then((list) => {
-        setScenarios(list);
-        const first = list[0];
-        if (first) {
-          setScenarioId(first.id);
-          setPersonality(first.personalities[0]?.id ?? "");
-        }
-      })
+      .then(setScenarios)
       .catch((e: Error) => setError(e.message));
   }, []);
 
-  const isCustom = scenarioId === CUSTOM;
-  const scenario = isCustom ? custom : scenarios?.find((s) => s.id === scenarioId);
+  // 단계가 바뀌면 제목으로 초점을 옮겨, 화면 읽기 프로그램이 새 질문을 읽게 한다
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    window.scrollTo({ top: 0 });
+    headingRef.current?.focus();
+  }, [step]);
 
-  function pickScenario(id: string) {
-    const s = id === CUSTOM ? custom : scenarios?.find((x) => x.id === id);
-    if (id !== CUSTOM) setCustom(null);
-    setScenarioId(id);
-    setPersonality(s?.personalities[0]?.id ?? "");
+  function choose(s: PublicScenario) {
+    setScenario(s);
+    setPersonality(s.personalities[0]?.id ?? "");
     setGoalIndex(0);
   }
 
   function customReady(s: PublicScenario | null) {
     setCustom(s);
-    setPersonality(s?.personalities[0]?.id ?? "");
-    setGoalIndex(0);
+    if (s) choose(s);
   }
 
-  async function start(e: React.FormEvent) {
-    e.preventDefault();
+  async function start() {
     if (!scenario || !personality) return;
     setStarting(true);
     setError(null);
@@ -65,123 +67,169 @@ export function Setup({ onStarted }: { onStarted: (s: SessionView) => void }) {
         {error}
       </p>
     ) : (
-      <p aria-busy="true">상황을 불러오는 중…</p>
+      <p aria-busy="true" className="loading">
+        상황을 불러오는 중…
+      </p>
     );
   }
 
-  return (
-    <form className="setup" onSubmit={start}>
-      <p className="lead">말하기 어려운 대화를 미리 연습해 보세요. 끝나면 상대의 속마음과 다시 해 볼 순간을 알려 드려요.</p>
+  const no = STEP_NO[step];
+  const back = () =>
+    setStep(step === "goal" ? "personality" : step === "personality" ? (scenario?.custom ? "custom" : "scenario") : "scenario");
 
-      <p className="notice" role="note">
-        <span aria-hidden="true">🔒 </span>
-        실제 이름, 연락처 같은 개인정보는 입력하지 마세요.
-      </p>
-      <p className="setup-help">
-        연습이 아니라 지금 실제로 위험한 상황이라면 <a href="tel:112">112</a>, 마음이 많이 힘들다면{" "}
-        <a href="tel:109">109</a>로 연락하세요.
-      </p>
+  let title = "";
+  let body: React.ReactNode = null;
+  let next: { label: string; disabled: boolean; go: () => void } | null = null;
 
-      <fieldset>
-        <legend>1. 어떤 대화인가요?</legend>
-        <div className="choices">
+  if (step === "scenario") {
+    title = "어떤 대화를 연습할까요?";
+    body = (
+      <>
+        <p className="hint">
+          <span aria-hidden="true">🔒 </span>실제 이름, 연락처 같은 개인정보는 입력하지 마세요.
+        </p>
+        <div className="options" role="radiogroup" aria-labelledby="setup-title">
           {scenarios.map((s) => (
-            <label key={s.id} className="choice">
-              <input
-                type="radio"
-                name="scenario"
-                value={s.id}
-                checked={s.id === scenarioId}
-                onChange={() => pickScenario(s.id)}
-              />
-              <span>
-                <strong>{s.title}</strong>
-                <small>
-                  {s.category} · 나: {s.userRole} / 상대: {s.counterpartRole}
-                </small>
-              </span>
-            </label>
-          ))}
-          <label className="choice custom-choice">
-            <input
-              type="radio"
+            <Option
+              key={s.id}
               name="scenario"
-              value={CUSTOM}
-              checked={isCustom}
-              onChange={() => pickScenario(CUSTOM)}
+              checked={scenario?.id === s.id}
+              onChange={() => choose(s)}
+              title={s.title}
+              sub={`${s.category} · 나: ${s.userRole} / 상대: ${s.counterpartRole}`}
             />
-            <span>
+          ))}
+          <button type="button" className="option option-link" onClick={() => setStep("custom")}>
+            <span className="option-text">
               <strong>
                 <span aria-hidden="true">✍️ </span>내 상황 직접 넣기
               </strong>
               <small>내 고민을 적으면 AI가 연습 상황을 만들어 드려요</small>
             </span>
-          </label>
+            <span className="chev" aria-hidden="true">
+              ›
+            </span>
+          </button>
         </div>
-        {isCustom && <CustomForm onReady={customReady} />}
-        {scenario && !isCustom && (
+        {scenario && !scenario.custom && (
           <p className="situation">
             {scenario.situation}
-            <br />
             <small>관계: {scenario.relationship}</small>
           </p>
         )}
-      </fieldset>
+        <p className="fine">
+          연습이 아니라 지금 실제로 위험한 상황이라면 <a href="tel:112">112</a>, 마음이 많이 힘들다면{" "}
+          <a href="tel:109">109</a>로 연락하세요.
+        </p>
+      </>
+    );
+    next = {
+      label: "다음",
+      disabled: !scenario || !!scenario.custom,
+      go: () => setStep("personality"),
+    };
+  } else if (step === "custom") {
+    title = "내 상황을 알려 주세요";
+    body = <CustomForm initial={custom} onReady={customReady} />;
+    next = { label: "다음", disabled: !custom, go: () => setStep("personality") };
+  } else if (step === "personality" && scenario) {
+    title = `${eun(scenario.counterpartRole)} 어떤 사람인가요?`;
+    body = (
+      <>
+        <p className="context">{scenario.title}</p>
+        <div className="options" role="radiogroup" aria-labelledby="setup-title">
+          {scenario.personalities.map((p) => (
+            <Option
+              key={p.id}
+              name="personality"
+              checked={p.id === personality}
+              onChange={() => setPersonality(p.id)}
+              title={p.label}
+              sub={`“${p.example}”`}
+            />
+          ))}
+        </div>
+      </>
+    );
+    next = { label: "다음", disabled: !personality, go: () => setStep("goal") };
+  } else if (step === "goal" && scenario) {
+    title = "목표는 무엇인가요?";
+    body = (
+      <>
+        <p className="context">
+          {scenario.title} · {scenario.personalities.find((p) => p.id === personality)?.label}
+        </p>
+        <div className="options" role="radiogroup" aria-labelledby="setup-title">
+          {scenario.goals.map((g) => (
+            <Option
+              key={g.index}
+              name="goal"
+              checked={g.index === goalIndex}
+              onChange={() => setGoalIndex(g.index)}
+              title={g.label}
+            />
+          ))}
+        </div>
+        <p className="fine">상대가 속으로 무엇에 움직일지는 대화가 끝난 뒤에 공개돼요.</p>
+      </>
+    );
+    next = { label: starting ? "준비 중…" : "대화 시작하기", disabled: starting, go: () => void start() };
+  }
 
-      {scenario && (
-        <>
-          <fieldset>
-            <legend>2. 상대는 어떤 사람인가요?</legend>
-            <div className="choices">
-              {scenario.personalities.map((p) => (
-                <label key={p.id} className="choice">
-                  <input
-                    type="radio"
-                    name="personality"
-                    value={p.id}
-                    checked={p.id === personality}
-                    onChange={() => setPersonality(p.id)}
-                  />
-                  <span>
-                    <strong>{p.label}</strong>
-                    <small>“{p.example}”</small>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-
-          <fieldset>
-            <legend>3. 목표는요?</legend>
-            <div className="choices">
-              {scenario.goals.map((g) => (
-                <label key={g.index} className="choice">
-                  <input
-                    type="radio"
-                    name="goal"
-                    value={g.index}
-                    checked={g.index === goalIndex}
-                    onChange={() => setGoalIndex(g.index)}
-                  />
-                  <span>
-                    <strong>{g.label}</strong>
-                  </span>
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        </>
-      )}
-
+  return (
+    <div className="setup">
+      <div className="progress" aria-hidden="true">
+        <span style={{ width: `${(no / 3) * 100}%` }} />
+      </div>
+      <p className="step-no">{no} / 3 단계</p>
+      <h2 id="setup-title" ref={headingRef} tabIndex={-1}>
+        {title}
+      </h2>
+      {body}
       {error && (
         <p role="alert" className="error">
           {error}
         </p>
       )}
+      <div className="action-bar">
+        {step !== "scenario" && (
+          <button type="button" className="text-button" onClick={back}>
+            <span aria-hidden="true">‹ </span>이전
+          </button>
+        )}
+        {next && (
+          <button type="button" className="primary grow" disabled={next.disabled} onClick={next.go}>
+            {next.label}
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
 
-      <button type="submit" className="primary" disabled={!scenario || !personality || starting}>
-        {starting ? "준비 중…" : "대화 시작하기"}
-      </button>
-    </form>
+function Option({
+  name,
+  checked,
+  onChange,
+  title,
+  sub,
+}: {
+  name: string;
+  checked: boolean;
+  onChange: () => void;
+  title: string;
+  sub?: string;
+}) {
+  return (
+    <label className={`option${checked ? " checked" : ""}`}>
+      <input type="radio" name={name} checked={checked} onChange={onChange} />
+      <span className="option-text">
+        <strong>{title}</strong>
+        {sub && <small>{sub}</small>}
+      </span>
+      <span className="check" aria-hidden="true">
+        {checked ? "✓" : ""}
+      </span>
+    </label>
   );
 }
