@@ -1,25 +1,29 @@
 :root {
-  /* 디자인 토큰: 검정·흰색·옅은 회색 하나, 의미 있는 곳에만 색 (DESIGN-nike.md 기준) */
-  --bg: #ffffff;
+  /* 게임풍 알록달록 토큰 */
+  --bg: #fff7ec;
   --surface: #ffffff;
-  --cloud: #f5f5f5;
-  --ink: #111111;
-  --charcoal: #39393b;
-  --muted: #707072;
-  --line: #cacacb;
-  --line-soft: #e5e5e5;
-  --accent: #111111;
+  --ink: #2a1b4a;
+  --muted: #6b5f86;
+  --line: #e3d9f5;
+  --accent: #7c3aed;
   --accent-ink: #ffffff;
-  --success: #007d48;
-  --me: #f5f5f5;
+  --accent-dark: #5b21b6;
+  --pink: #ff5ca8;
+  --pink-dark: #be185d;
+  --sky: #38bdf8;
+  --sky-dark: #0369a1;
+  --mint: #34d399;
+  --mint-dark: #047857;
+  --sun: #ffc93c;
+  --sun-dark: #b45309;
+  --me: #e0f2fe;
   --them: #ffffff;
-  --error: #d30005;
-  --focus: #1151ff;
-  --pill: 30px;
-  font-family: "Pretendard", "Helvetica Neue", Helvetica, Arial, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --error: #dc2626;
+  --focus: #2563eb;
+  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   color: var(--ink);
   background: var(--bg);
-  line-height: 1.5;
+  line-height: 1.55;
   word-break: keep-all;
 }
 
@@ -1379,385 +1383,497 @@ button.small {
 }
 
 /* =====================================================================
-   디자인 시스템 레이어 (DESIGN-nike.md)
-   - 버튼은 모두 알약 모양, 카드·컨테이너는 모서리 0, 그림자 없음
-   - 검정 버튼은 화면당 하나가 주인공, 나머지는 옅은 회색 알약
-   - 구분은 1px 선, 색은 성공(초록)·경고(빨강)·포커스(파랑)에만
+   게임풍 레이어: 알록달록, 통통한 버튼(누르면 쑥 들어감), 둥근 카드
+   - 색만으로 구분하지 않도록 선택·상태에는 굵기·아이콘·글자도 함께 바뀜
    ===================================================================== */
 
 body {
+  background:
+    radial-gradient(circle at 10% 10%, #ffd6ec 0 120px, transparent 121px),
+    radial-gradient(circle at 92% 18%, #d6f0ff 0 90px, transparent 91px),
+    radial-gradient(circle at 85% 85%, #fff1b8 0 140px, transparent 141px),
+    radial-gradient(circle at 6% 78%, #d9fbe9 0 110px, transparent 111px),
+    linear-gradient(180deg, #fff7ec, #f6efff);
+  background-attachment: fixed;
   -webkit-font-smoothing: antialiased;
 }
 
 h1, h2, h3, h4, legend {
-  font-weight: 700;
-  letter-spacing: -0.01em;
-}
-
-/* 상단 막대 */
-.app-header {
-  height: 60px;
-  display: flex;
-  align-items: center;
-  padding: 0 16px;
-  border-bottom: 0;
-  box-shadow: inset 0 -1px 0 var(--line-soft);
-  background: var(--surface);
-  position: sticky;
-  top: 0;
-  z-index: 5;
-}
-.brand {
-  font-size: 1.05rem;
-  font-weight: 800;
+  font-weight: 900;
   letter-spacing: -0.02em;
 }
 
-/* 버튼: 검정 알약 / 회색 알약 */
+/* 상단: 무지개 띠 + 통통한 로고 */
+.app-header {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  height: 60px;
+  padding: 0 16px;
+  border: 0;
+  background: rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 0 0 transparent;
+}
+.app-header::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--pink), var(--sun), var(--mint), var(--sky), var(--accent));
+}
+.brand {
+  font-size: 1.15rem;
+  font-weight: 900;
+  background: linear-gradient(90deg, var(--accent-dark), var(--pink-dark));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.brand::before {
+  content: "🎮 ";
+  color: initial;
+}
+
+/* 버튼: 통통한 젤리 버튼 */
 .primary,
 .secondary,
 button.small,
-.mic,
-.cta {
-  border-radius: var(--pill);
-  font-weight: 600;
-  transition: transform 0.12s ease, opacity 0.12s ease, background-color 0.12s ease;
+.mic {
+  border-radius: 16px;
+  font-weight: 800;
+  position: relative;
+  transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.12s ease;
 }
 .primary {
-  min-height: 48px;
-  padding: 0 28px;
+  min-height: 50px;
+  padding: 0 24px;
   border: 0;
-  background: var(--ink);
   color: #fff;
-}
-.primary:hover:not(:disabled) {
-  background: #39393b;
-}
-.secondary,
-button.small,
-.mic {
-  border: 0;
-  background: var(--cloud);
-  color: var(--ink);
+  background: linear-gradient(180deg, #8b5cf6, var(--accent-dark));
+  box-shadow: 0 5px 0 #3b1782, 0 8px 18px rgba(91, 33, 182, 0.3);
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.25);
 }
 .secondary {
-  min-height: 48px;
-  padding: 0 28px;
+  min-height: 50px;
+  padding: 0 22px;
+  border: 3px solid var(--ink);
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 5px 0 var(--ink);
 }
+button.small,
+.mic {
+  border: 2px solid var(--ink);
+  background: #fff;
+  color: var(--ink);
+  box-shadow: 0 3px 0 var(--ink);
+}
+.primary:hover:not(:disabled),
 .secondary:hover:not(:disabled),
 button.small:hover:not(:disabled),
 .mic:hover:not(:disabled) {
-  background: var(--line-soft);
+  filter: brightness(1.06);
+  transform: translateY(-1px);
 }
-.primary:active:not(:disabled),
-.secondary:active:not(:disabled),
-button.small:active:not(:disabled) {
-  transform: scale(0.97);
-  opacity: 0.8;
+.primary:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 #3b1782;
+}
+.secondary:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow: 0 1px 0 var(--ink);
+}
+button.small:active:not(:disabled),
+.mic:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 var(--ink);
 }
 .primary:disabled {
-  background: var(--line-soft);
-  color: var(--muted);
+  background: #d8d2e6;
+  color: #5d5470;
+  box-shadow: 0 5px 0 #b3abc6;
+  text-shadow: none;
 }
 .mic.on {
-  background: var(--ink);
+  background: var(--pink);
   color: #fff;
+  box-shadow: 0 3px 0 var(--pink-dark);
 }
 
-/* 포커스: 파란 링 (색에만 기대지 않도록 두께도 충분히) */
 :focus-visible {
-  outline: 2px solid var(--focus);
+  outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 
-/* 카드·상자: 모서리 0, 그림자 0, 1px 선 */
+/* 카드 공통: 흰 바탕, 진한 테두리, 아래로 떨어지는 단단한 그림자 */
 .choice,
-.situation,
 .axis,
-.reveal,
 .moment,
 .compare,
-.attempt,
-.rewind-banner,
 .safety,
-.helpline,
-.notice,
-.cards li,
-.steps li,
-.demo,
 .custom-form,
 .custom-preview,
-.preview-line,
-.inner-scene,
-.msg,
-.final-cta,
-.compare-table,
-.table-wrap {
-  border-radius: 0;
-  box-shadow: none;
+.cards li,
+.steps li,
+.demo {
+  background: #fff;
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  box-shadow: 0 5px 0 var(--ink);
 }
 
-/* 선택지: 기본 흰 바탕+선, 고르면 검정 반전 (굵기도 함께 바뀜) */
+/* 선택 카드: 줄마다 다른 색, 고르면 색이 차고 ✓ 배지 */
 .choice {
-  border: 1px solid var(--line);
-  padding: 14px;
+  position: relative;
+  padding: 12px;
+  transition: transform 0.1s ease;
 }
+.choice:hover {
+  transform: translateY(-2px);
+}
+.choices .choice:nth-child(5n + 1):has(input:checked) { background: #ffe1ef; }
+.choices .choice:nth-child(5n + 2):has(input:checked) { background: #e0f4ff; }
+.choices .choice:nth-child(5n + 3):has(input:checked) { background: #dcfce9; }
+.choices .choice:nth-child(5n + 4):has(input:checked) { background: #fff3c4; }
+.choices .choice:nth-child(5n + 5):has(input:checked) { background: #ede4ff; }
 .choice:has(input:checked) {
-  border: 2px solid var(--ink);
-  padding: 13px;
-  background: var(--cloud);
+  border-width: 3px;
+  padding: 12px;
+  transform: translateY(3px);
+  box-shadow: 0 2px 0 var(--ink);
+}
+.choice:has(input:checked)::after {
+  content: "✓ 선택";
+  position: absolute;
+  top: -12px;
+  right: 10px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 800;
 }
 .choice input {
-  accent-color: var(--ink);
+  accent-color: var(--accent);
+}
+
+legend {
+  font-size: 1.15rem;
 }
 
 .notice {
-  border: 0;
-  border-left: 3px solid var(--ink);
-  background: var(--cloud);
-  font-weight: 500;
+  border: 3px dashed var(--sun-dark);
+  border-radius: 16px;
+  background: #fff8db;
+  font-weight: 700;
 }
 .situation {
-  background: var(--cloud);
+  border: 2px solid var(--line);
+  border-radius: 16px;
+  background: #fff;
 }
 
-/* 입력칸: 회색 바탕, 누르면 흰 바탕+검정 테두리 */
+/* 입력칸 */
 .composer textarea,
 .field input,
 .field textarea {
-  border: 2px solid transparent;
-  border-radius: 20px;
-  background: var(--cloud);
-  padding: 12px 16px;
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  background: #fff;
+  padding: 12px 14px;
 }
 .composer textarea:focus,
 .field input:focus,
 .field textarea:focus {
-  background: var(--surface);
-  border-color: var(--ink);
   outline: none;
-  box-shadow: 0 0 0 6px var(--cloud);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px #ddd0ff;
 }
 
-/* 대화창 */
-.chat-status,
-.composer,
-.ended {
-  background: var(--surface);
-  border: 0;
-}
+/* 대화 화면: 상태 막대 */
 .chat-status {
   top: 60px;
-  box-shadow: inset 0 -1px 0 var(--line-soft);
+  border: 0;
+  border-radius: 0 0 18px 18px;
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 3px 0 var(--line);
+}
+.turns {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--sun);
+  color: var(--ink);
+  font-weight: 900;
 }
 .composer,
 .ended {
-  box-shadow: inset 0 1px 0 var(--line-soft);
+  border: 0;
+  border-radius: 22px 22px 0 0;
+  background: rgba(255, 255, 255, 0.95);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 -3px 0 var(--line);
 }
 .msg {
-  border: 1px solid var(--line-soft);
+  border: 2px solid var(--ink);
+  border-radius: 18px;
+}
+.msg.counterpart {
+  border-bottom-left-radius: 4px;
 }
 .msg.user {
-  border-color: var(--cloud);
+  background: #dff3ff;
+  border-bottom-right-radius: 4px;
 }
 
-/* 결과 */
-.quadrant {
-  font-size: clamp(1.5rem, 5vw, 2rem);
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
+/* 장면 */
+.stage {
+  border: 3px solid var(--ink);
+  border-radius: 22px;
+  box-shadow: 0 6px 0 var(--ink);
 }
-.axis,
-.moment {
-  border: 0;
-  background: var(--cloud);
-}
-.reveal {
-  border: 0;
-  background: var(--ink);
-  color: #fff;
-}
-.reveal .note,
-.reveal small {
-  color: #9e9ea0;
-}
-.reveal .triggers .met .mark {
-  color: #1eaa52;
-}
-.reveal .triggers .unmet .mark {
-  color: #ff6b6b;
-}
-.triggers .met .mark {
-  color: var(--success);
-}
-.scale .cell {
-  border-radius: 0;
-  border-color: var(--line);
-  color: var(--ink);
-}
-.scale .cell.now {
-  border: 2px solid var(--ink);
-  background: var(--ink);
-  color: #fff;
-}
-.badge {
-  border-radius: var(--pill);
-  border-color: var(--line);
-  padding: 2px 10px;
-  font-weight: 600;
-}
-.moment blockquote {
-  background: var(--surface);
-  border-left: 3px solid var(--ink);
-}
-.compare {
-  border: 1px solid var(--ink);
-}
-.attempt {
-  border-color: var(--line);
-}
-.attempt.current {
-  border: 2px solid var(--ink);
-}
-.rewind-banner {
-  border: 0;
-  border-left: 3px solid var(--ink);
-  background: var(--cloud);
-}
-.rewind-banner summary {
-  color: var(--ink);
-  text-decoration: underline;
-}
-
-/* 안전 안내는 눈에 띄게 */
-.safety {
-  border: 2px solid var(--ink);
-}
-.helpline {
-  border: 1px solid var(--line);
-}
-
-/* 장면(대사창) */
 .dialogue {
-  border-radius: 0;
-  box-shadow: none;
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  background: rgba(255, 255, 255, 0.97);
+  box-shadow: 0 6px 0 var(--accent-dark);
 }
 .nametag,
 .nametag-inline {
-  border-radius: var(--pill);
-  background: var(--ink);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--pink), #ff8a3d);
   color: #fff;
+  font-weight: 900;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
+}
+.dialogue-text .next-mark {
+  color: var(--pink-dark);
 }
 
-/* ---------- 첫 페이지: 검정 캠페인 타일 + 카탈로그 ---------- */
-.intro {
-  gap: 48px;
-}
-.intro h3 {
-  font-size: clamp(1.4rem, 4.5vw, 1.9rem);
-  font-weight: 800;
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-}
-.hero {
-  background: var(--ink);
-  color: #fff;
-  margin: -16px -16px 0;
-  padding: 40px 20px 32px;
-}
-.hero h2 {
-  font-size: clamp(2rem, 8vw, 2.7rem);
+/* 결과: 게임 결과 화면처럼 */
+.quadrant {
+  font-size: clamp(1.5rem, 5.5vw, 2.1rem);
   font-weight: 900;
-  line-height: 1.02;
-  letter-spacing: -0.035em;
-  margin: 10px 0 16px;
+  line-height: 1.2;
+  background: linear-gradient(90deg, var(--accent-dark), var(--pink-dark));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
-.hero .eyebrow {
-  color: #fff;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  font-size: 0.85rem;
-  font-weight: 700;
+.axes .axis:nth-child(1) { background: #fff3c4; }
+.axes .axis:nth-child(2) { background: #ffe1ef; }
+.axis .big {
+  font-weight: 900;
 }
-.hero .lead {
-  color: #cacacb;
-}
-.hero .primary {
+.scale .cell {
+  border: 2px solid var(--ink);
+  border-radius: 8px;
   background: #fff;
   color: var(--ink);
 }
-.hero .primary:hover {
-  background: var(--cloud);
+.scale .cell.now {
+  border: 3px solid var(--ink);
+  background: var(--mint);
+  color: var(--ink);
+  font-weight: 900;
+}
+.reveal {
+  border: 3px solid var(--ink);
+  border-radius: 22px;
+  background: linear-gradient(160deg, #3b1782, #6d28d9 60%, #be185d);
+  color: #fff;
+  box-shadow: 0 6px 0 var(--ink);
+}
+.reveal h3::before {
+  content: "🔓 ";
+}
+.reveal .note,
+.reveal small {
+  color: #e9ddff;
+}
+.reveal .triggers .met .mark {
+  color: #86efac;
+}
+.reveal .triggers .unmet .mark {
+  color: #fecaca;
+}
+.triggers .met .mark {
+  color: var(--mint-dark);
+}
+.moments .moment:nth-child(3n + 1) { background: #fff; }
+.moments .moment:nth-child(3n + 2) { background: #f3fbff; }
+.moments .moment:nth-child(3n + 3) { background: #fffaf0; }
+.moment blockquote {
+  border-left: 5px solid var(--pink);
+  border-radius: 0 12px 12px 0;
+  background: #fff0f7;
+}
+.badge {
+  border: 2px solid var(--ink);
+  background: var(--sun);
+  color: var(--ink);
+  font-weight: 800;
+}
+.compare {
+  background: #f3fbff;
+}
+.attempt {
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: #fff;
+}
+.attempt.current {
+  border: 3px solid var(--ink);
+  background: var(--sun);
+}
+.rewind-banner {
+  border: 3px dashed var(--accent);
+  border-radius: 16px;
+  background: #f3edff;
+}
+.rewind-banner summary {
+  color: var(--accent-dark);
+}
+
+/* 안전 안내는 차분하게, 눈에 잘 띄게 */
+.safety {
+  background: #fff;
+}
+.helpline {
+  border: 2px solid var(--ink);
+  border-radius: 14px;
+  background: #f3fbff;
+}
+
+/* ---------- 첫 페이지 ---------- */
+.intro {
+  gap: 44px;
+}
+.intro h3 {
+  font-size: clamp(1.35rem, 4.5vw, 1.8rem);
+  font-weight: 900;
+}
+.hero {
+  margin: 4px 0 0;
+  padding: 28px 20px;
+  border: 3px solid var(--ink);
+  border-radius: 26px;
+  background: linear-gradient(135deg, #7c3aed 0%, #db2777 55%, #f59e0b 100%);
+  color: #fff;
+  box-shadow: 0 7px 0 var(--ink);
+}
+.hero h2 {
+  font-size: clamp(1.9rem, 7.5vw, 2.6rem);
+  font-weight: 900;
+  line-height: 1.12;
+  text-shadow: 0 3px 0 rgba(42, 27, 74, 0.45);
+}
+.hero .eyebrow {
+  display: inline-block;
+  padding: 3px 12px;
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  background: var(--sun);
+  color: var(--ink);
+  font-weight: 900;
+}
+.hero .lead {
+  color: #fff;
+}
+.hero .primary {
+  background: linear-gradient(180deg, #fff, #f1e9ff);
+  color: var(--accent-dark);
+  text-shadow: none;
+  box-shadow: 0 5px 0 var(--ink);
 }
 .hero .text-link {
   color: #fff;
-}
-.hero-bubble {
-  border-radius: 0;
-  background: #fff;
-  color: var(--ink);
-  border: 0;
-}
-.eyebrow {
-  color: var(--ink);
-}
-.cards li,
-.steps li {
-  border: 0;
-  background: var(--cloud);
-}
-.steps li::before {
-  border-radius: var(--pill);
-  background: var(--ink);
-  color: #fff;
-}
-.demo {
-  border: 0;
-  background: var(--cloud);
-}
-.compare-table th,
-.compare-table td {
-  border-color: var(--line);
-}
-.final-cta {
-  background: var(--ink);
-  color: #fff;
-  padding: 40px 20px;
-}
-.final-cta h3 {
-  font-size: clamp(1.6rem, 6vw, 2.4rem);
-}
-.final-cta .primary {
-  background: #fff;
-  color: var(--ink);
-}
-.text-link {
-  color: var(--ink);
   text-decoration: underline;
   text-underline-offset: 3px;
-  font-weight: 500;
+}
+.hero-bubble {
+  border: 3px solid var(--ink);
+  border-radius: 16px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 700;
+}
+.eyebrow {
+  color: var(--accent-dark);
+}
+.cards li:nth-child(4n + 1) { background: #ffe1ef; }
+.cards li:nth-child(4n + 2) { background: #e0f4ff; }
+.cards li:nth-child(4n + 3) { background: #dcfce9; }
+.cards li:nth-child(4n + 4) { background: #fff3c4; }
+.card-icon {
+  font-size: 1.8rem;
+}
+.steps li {
+  background: #fff;
+}
+.steps li::before {
+  border: 2px solid var(--ink);
+  background: var(--pink);
+  color: #fff;
+  font-weight: 900;
+}
+.steps li:nth-child(2)::before { background: var(--sky-dark); }
+.steps li:nth-child(3)::before { background: var(--mint-dark); }
+.steps li:nth-child(4)::before { background: var(--sun-dark); }
+.steps li:nth-child(5)::before { background: var(--accent); }
+.demo {
+  background: #f3fbff;
+}
+.table-wrap {
+  border: 3px solid var(--ink);
+  border-radius: 18px;
+  box-shadow: 0 5px 0 var(--ink);
+  background: #fff;
+}
+.compare-table th {
+  background: #ede4ff;
+}
+.final-cta {
+  border: 3px solid var(--ink);
+  border-radius: 26px;
+  background: linear-gradient(135deg, #0ea5e9, #7c3aed);
+  box-shadow: 0 7px 0 var(--ink);
+  padding: 32px 20px;
+}
+.final-cta h3 {
+  color: #fff;
+  text-shadow: 0 3px 0 rgba(42, 27, 74, 0.45);
+}
+.final-cta .primary {
+  background: var(--sun);
+  color: var(--ink);
+  text-shadow: none;
+  box-shadow: 0 5px 0 var(--ink);
+}
+.text-link {
+  color: var(--accent-dark);
 }
 
 @media (max-width: 560px) {
   .hero {
-    padding: 28px 16px 24px;
+    padding: 22px 16px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .primary,
   .secondary,
-  button.small {
+  button.small,
+  .mic,
+  .choice {
     transition: none;
   }
-}
-
-/* 장면 상자도 모서리 0, 대사창은 얇은 검정 테두리 */
-.stage {
-  border-radius: 0;
-  border: 0;
-}
-.dialogue {
-  border: 2px solid var(--ink);
 }
