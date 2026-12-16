@@ -9,6 +9,7 @@
 - [사용자 페르소나](docs/personas.md)
 - [5 Whys: 문제의 근본 원인](docs/5whys.md)
 - [기획서](docs/plan.md)
+- [다음 작업 계획](docs/next-steps.md)
 
 ## 흐름
 
