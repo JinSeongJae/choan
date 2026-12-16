@@ -190,3 +190,44 @@ describe("API: 대화 흐름", () => {
     await request(a).get("/api/sessions/unknown").expect(404);
   });
 });
+
+describe("사용량 제한 (배포용)", async () => {
+  const { RateLimiter, DEFAULT_LIMITS, limitsFromEnv } = await import("../server/ratelimit");
+
+  it("개발·테스트에서는 꺼져 있고, 배포(NODE_ENV=production)에서는 켜진다", () => {
+    expect(limitsFromEnv({}).enabled).toBe(false);
+    expect(limitsFromEnv({ NODE_ENV: "production" }).enabled).toBe(true);
+    expect(limitsFromEnv({ NODE_ENV: "production", RATE_LIMIT: "0" }).enabled).toBe(false);
+    expect(limitsFromEnv({ DAILY_AI_LIMIT: "50" }).dailyAiCalls).toBe(50);
+  });
+
+  it("IP별 횟수를 넘으면 막고, 시간이 지나면 다시 풀린다", () => {
+    let t = 0;
+    const l = new RateLimiter({ ...DEFAULT_LIMITS, enabled: true, perIp: { ...DEFAULT_LIMITS.perIp, custom: 2 } }, () => t);
+    expect(l.check("custom", "1.1.1.1")).toBeNull();
+    expect(l.check("custom", "1.1.1.1")).toBeNull();
+    expect(l.check("custom", "1.1.1.1")).toContain("너무 많아요");
+    expect(l.check("custom", "2.2.2.2")).toBeNull(); // 다른 사람은 상관없음
+    t += DEFAULT_LIMITS.windowMs;
+    expect(l.check("custom", "1.1.1.1")).toBeNull();
+  });
+
+  it("서버 전체 하루 AI 호출 상한을 넘으면 AI를 부르는 요청만 막는다", () => {
+    const l = new RateLimiter({ ...DEFAULT_LIMITS, enabled: true, dailyAiCalls: 2 }, () => 0);
+    expect(l.check("turn", "a")).toBeNull();
+    expect(l.check("turn", "b")).toBeNull();
+    expect(l.check("turn", "c")).toContain("오늘 연습 가능한 양");
+    expect(l.check("session", "c")).toBeNull();
+  });
+
+  it("API에서 막히면 429와 한국어 안내를 돌려주고, AI를 부르지 않는다", async () => {
+    let gen = 0;
+    const limiter = new RateLimiter({ ...DEFAULT_LIMITS, enabled: true, perIp: { ...DEFAULT_LIMITS.perIp, custom: 1 } });
+    const app = createApp({ limiter, generateScenario: async () => (gen++, null) });
+    const body = { counterpart: "팀장", relationship: "직원과 팀장", situation: "업무가 너무 많아서 나눠 달라고 말해야 해요.", want: "업무 조정" };
+    await request(app).post("/api/custom-scenarios").send(body).expect(502);
+    const r = await request(app).post("/api/custom-scenarios").send(body).expect(429);
+    expect(r.body.error).toContain("너무 많아요");
+    expect(gen).toBe(2); // 첫 요청의 생성 2번(재시도 포함)만, 막힌 요청은 0번
+  });
+});

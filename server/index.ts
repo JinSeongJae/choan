@@ -1,9 +1,40 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import express from "express";
 import { config } from "./config";
 import { createApp } from "./app";
 
+const isProd = process.env.NODE_ENV === "production";
+// 배포(Render 등)에서는 외부 접속을 받아야 하므로 0.0.0.0, 내 컴퓨터 개발 중에는 127.0.0.1만
+const host = process.env.HOST ?? (isProd ? "0.0.0.0" : "127.0.0.1");
+
 const app = createApp();
-app.listen(config.port, "127.0.0.1", () => {
+
+if (isProd) {
+  // 배포에서는 서버 하나가 빌드된 화면(dist)과 /api를 함께 제공한다
+  const dist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../dist");
+  const index = path.join(dist, "index.html");
+  if (!fs.existsSync(index)) {
+    throw new Error("dist/index.html이 없습니다. 먼저 npm run build를 실행하세요");
+  }
+  app.use((_req, res, next) => {
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    res.setHeader("X-Frame-Options", "DENY");
+    next();
+  });
+  app.use(express.static(dist, { index: false, maxAge: "1h" }));
+  // 화면 주소는 모두 index.html로 (API 주소는 위에서 이미 처리됨)
+  app.use((req, res, next) => {
+    if (req.method !== "GET" || req.path.startsWith("/api")) return next();
+    res.setHeader("Cache-Control", "no-cache");
+    res.sendFile(index);
+  });
+}
+
+app.listen(config.port, host, () => {
   console.log(
-    `서버: http://127.0.0.1:${config.port}  (공급자 ${config.provider}, 판정 ${config.models.judge}, 연기 ${config.models.actor})`,
+    `서버: http://${host}:${config.port}  (${isProd ? "배포" : "개발"}, 공급자 ${config.provider}, 판정 ${config.models.judge}, 연기 ${config.models.actor})`,
   );
 });

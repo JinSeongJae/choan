@@ -17,6 +17,7 @@ import { llmGenerateScenario, toScenario, type ScenarioGenerator } from "./custo
 import { CustomScenarioStore } from "./custom/store";
 import { eul, eun } from "../shared/josa";
 import { detectPersonalInfo } from "./custom/privacy";
+import { RateLimiter, limitsFromEnv } from "./ratelimit";
 
 export interface AppDeps {
   judge: (input: JudgeInput) => Promise<JudgeOutput>;
@@ -25,6 +26,7 @@ export interface AppDeps {
   coach: Coach;
   generateScenario: ScenarioGenerator;
   customScenarios: CustomScenarioStore;
+  limiter: RateLimiter;
 }
 
 export const MAX_UTTERANCE = 500;
@@ -72,10 +74,14 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     coach: llmCoach,
     generateScenario: llmGenerateScenario,
     customScenarios: new CustomScenarioStore(),
+    limiter: new RateLimiter(limitsFromEnv()),
     ...partial,
   };
   const scenarios = loadScenarios();
   const app = express();
+  // Render 같은 곳에서는 프록시 뒤에 있으므로, 사용자 IP는 X-Forwarded-For의 첫 프록시 값으로 본다
+  app.set("trust proxy", 1);
+  const limit = (kind: Parameters<RateLimiter["middleware"]>[0]) => deps.limiter.middleware(kind);
   app.use(express.json({ limit: "16kb" }));
 
   app.get("/api/health", (_req, res) => {
@@ -92,7 +98,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
 
   // 내 상황 직접 넣기: 입력 검사 → AI로 상황 만들기 → 검증 → 공개 정보만 돌려준다
   let generating = 0;
-  app.post("/api/custom-scenarios", async (req, res) => {
+  app.post("/api/custom-scenarios", limit("custom"), async (req, res) => {
     const body = CustomBody.safeParse(req.body);
     if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "입력이 올바르지 않습니다");
     const input = body.data;
@@ -151,7 +157,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     }
   });
 
-  app.post("/api/sessions", (req, res) => {
+  app.post("/api/sessions", limit("session"), (req, res) => {
     const body = StartBody.safeParse(req.body);
     if (!body.success) throw new HttpError(400, "설정 값이 올바르지 않습니다");
     const scenario = scenarios.get(body.data.scenarioId) ?? deps.customScenarios.get(body.data.scenarioId);
@@ -179,7 +185,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     res.json(sessionView(s));
   });
 
-  app.post("/api/sessions/:id/turns", async (req, res) => {
+  app.post("/api/sessions/:id/turns", limit("turn"), async (req, res) => {
     const s = deps.store.get(req.params.id);
     if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
     if (s.safetyStop) throw new HttpError(409, "안전 안내로 연습이 멈춘 대화입니다");
@@ -267,7 +273,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
   });
 
   // 숨은 조건 공개는 여기서만, 대화가 끝난 뒤에만 한다
-  app.get("/api/sessions/:id/feedback", async (req, res) => {
+  app.get("/api/sessions/:id/feedback", limit("feedback"), async (req, res) => {
     const s = deps.store.get(req.params.id);
     if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
     if (s.safetyStop) throw new HttpError(409, "안전 안내로 연습이 멈춘 대화입니다");
@@ -282,7 +288,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     }
   });
 
-  app.post("/api/sessions/:id/rewind", (req, res) => {
+  app.post("/api/sessions/:id/rewind", limit("rewind"), (req, res) => {
     const s = deps.store.get(req.params.id);
     if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
     if (s.busy) throw new HttpError(409, "처리 중입니다. 잠시 후 다시 시도해 주세요");

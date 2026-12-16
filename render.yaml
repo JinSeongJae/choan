@@ -1,0 +1,26 @@
+# Render 배포 설정 (Blueprint). Render 대시보드 → New → Blueprint에서 이 저장소를 고르면 읽힌다.
+# 형식: https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: tough-talk-rehearsal
+    runtime: node
+    plan: free
+    # 한국에서 가장 가까운 지역
+    region: singapore
+    # 빌드 도구(vite, typescript)가 devDependencies에 있어서 함께 설치한다
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: LLM_PROVIDER
+        value: gemini
+      # 키는 Render 대시보드에서 직접 넣는다 (저장소에는 절대 넣지 않음)
+      - key: GEMINI_API_KEY
+        sync: false
+      # IP별 횟수 제한 켜기 (배포에서는 NODE_ENV=production이라 기본으로 켜지지만 분명히 둔다)
+      - key: RATE_LIMIT
+        value: "1"
+      # 서버 전체 하루 AI 호출 상한 (대화 한 턴·상황 만들기·결과 보기가 각각 1)
+      - key: DAILY_AI_LIMIT
+        value: "3000"
