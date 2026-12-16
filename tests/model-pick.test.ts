@@ -20,8 +20,8 @@ describe("3D 모델 고르기", () => {
   });
 
   it("성별이 분명히 다르거나 나이가 두 단계 넘게 차이 나면 고르지 않는다", () => {
-    expect(pickModel([entries[0]], { ageBand: "40s", gender: "female", archetype: "팀장" })).toBeNull();
-    expect(pickModel([entries[0]], { ageBand: "20s", gender: "male", archetype: "팀장" })).toBeNull();
+    expect(pickModel([entries[0]!], { ageBand: "40s", gender: "female", archetype: "팀장" })).toBeNull();
+    expect(pickModel([entries[0]!], { ageBand: "20s", gender: "male", archetype: "팀장" })).toBeNull();
   });
 
   it("모든 표정에 VRM 표정 가중치가 있고 0~1 사이다", () => {
@@ -33,5 +33,17 @@ describe("3D 모델 고르기", () => {
     }
     expect(vrmExpression("agreed").happy).toBeGreaterThan(0.5);
     expect(vrmExpression("annoyed").angry).toBeGreaterThan(0.5);
+  });
+});
+
+describe("3D 인형 표정 값", async () => {
+  const { faceParams } = await import("../src/vn/toyFace");
+  it("웃음·화남·슬픔이 서로 다른 얼굴 값이 된다", () => {
+    expect(faceParams("agreed").mouthCurve).toBeGreaterThan(0);
+    expect(faceParams("agreed").eyeArc).toBe(1);
+    expect(faceParams("annoyed").browTilt).toBeGreaterThan(0);
+    expect(faceParams("annoyed").anger).toBe(1);
+    expect(faceParams("broken").tear).toBe(1);
+    expect(faceParams("inner").eyeArc).toBe(-1);
   });
 });

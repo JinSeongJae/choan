@@ -6,10 +6,10 @@ import type { CounterpartProfile, Mood } from "../../shared/types";
 
 export type Expression = Mood | "inner";
 
-type Brow = "flat" | "soft" | "up" | "angry" | "sad" | "tired";
-type Eyes = "open" | "smile" | "half" | "narrow" | "closed";
+export type Brow = "flat" | "soft" | "up" | "angry" | "sad" | "tired";
+export type Eyes = "open" | "smile" | "half" | "narrow" | "closed";
 
-interface Face {
+export interface Face {
   brow: Brow;
   eyes: Eyes;
   /** 입꼬리: +면 웃음, -면 찡그림 */
@@ -21,7 +21,7 @@ interface Face {
   tear?: boolean;
 }
 
-const FACES: Record<Exclude<Expression, "walked_out">, Face> = {
+export const FACES: Record<Exclude<Expression, "walked_out">, Face> = {
   neutral: { brow: "flat", eyes: "open", mouth: -2, sweat: true },
   warming: { brow: "soft", eyes: "open", mouth: 6 },
   yielding: { brow: "up", eyes: "half", mouth: 4 },
@@ -35,7 +35,7 @@ const FACES: Record<Exclude<Expression, "walked_out">, Face> = {
 const SKIN = "#f1d2b6";
 const INK = "#2b2420";
 
-function hairColor(age: CounterpartProfile["ageBand"]): string {
+export function hairColor(age: CounterpartProfile["ageBand"]): string {
   switch (age) {
     case "20s":
     case "30s":
@@ -51,8 +51,8 @@ function hairColor(age: CounterpartProfile["ageBand"]): string {
   }
 }
 
-type Outfit = "suit" | "cardigan" | "hoodie" | "sweater";
-function outfitOf(archetype: string): Outfit {
+export type Outfit = "suit" | "cardigan" | "hoodie" | "sweater";
+export function outfitOf(archetype: string): Outfit {
   if (/상사|팀장|임원|사장|직장|교수|선배/.test(archetype)) return "suit";
   if (/부모|엄마|아빠|어머니|아버지|가족|친척/.test(archetype)) return "cardigan";
   if (/이웃|집주인|세입자/.test(archetype)) return "hoodie";

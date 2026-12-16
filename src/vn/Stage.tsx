@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import type { CounterpartProfile } from "../../shared/types";
 import { Portrait, type Expression } from "./Portrait";
-import { Avatar3D, useModelUrl } from "./Character";
+import { Avatar3D, useCharacterSource } from "./Character";
 
 /** 상황 분류에 맞는 배경 (꾸밈용, 스크린리더에는 숨김) */
 function Backdrop({ category }: { category: string }) {
@@ -76,12 +76,12 @@ export function Stage({
   profile: CounterpartProfile | null;
   expression: Expression;
 }) {
-  const modelUrl = useModelUrl(profile);
+  const character = useCharacterSource(profile);
   return (
     <div className="stage">
       <Backdrop category={category} />
-      {modelUrl ? (
-        <Avatar3D url={modelUrl} profile={profile} expression={expression} />
+      {character ? (
+        <Avatar3D source={character} profile={profile} expression={expression} />
       ) : (
         /* 표정이 바뀔 때 살짝 움직여 바뀐 걸 알 수 있게 한다 */
         <div className="stage-figure" key={expression}>
