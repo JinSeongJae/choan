@@ -1,19 +1,25 @@
 :root {
-  --bg: #f6f4ef;
+  /* 디자인 토큰: 검정·흰색·옅은 회색 하나, 의미 있는 곳에만 색 (DESIGN-nike.md 기준) */
+  --bg: #ffffff;
   --surface: #ffffff;
-  --ink: #1f1d1a;
-  --muted: #625d55;
-  --line: #d9d4ca;
-  --accent: #2f5d50;
+  --cloud: #f5f5f5;
+  --ink: #111111;
+  --charcoal: #39393b;
+  --muted: #707072;
+  --line: #cacacb;
+  --line-soft: #e5e5e5;
+  --accent: #111111;
   --accent-ink: #ffffff;
-  --me: #e3efe9;
+  --success: #007d48;
+  --me: #f5f5f5;
   --them: #ffffff;
-  --error: #a3261b;
-  --focus: #1b5fd1;
-  font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
+  --error: #d30005;
+  --focus: #1151ff;
+  --pill: 30px;
+  font-family: "Pretendard", "Helvetica Neue", Helvetica, Arial, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   color: var(--ink);
   background: var(--bg);
-  line-height: 1.55;
+  line-height: 1.5;
   word-break: keep-all;
 }
 
@@ -1370,4 +1376,388 @@ button.small {
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+/* =====================================================================
+   디자인 시스템 레이어 (DESIGN-nike.md)
+   - 버튼은 모두 알약 모양, 카드·컨테이너는 모서리 0, 그림자 없음
+   - 검정 버튼은 화면당 하나가 주인공, 나머지는 옅은 회색 알약
+   - 구분은 1px 선, 색은 성공(초록)·경고(빨강)·포커스(파랑)에만
+   ===================================================================== */
+
+body {
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, legend {
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+/* 상단 막대 */
+.app-header {
+  height: 60px;
+  display: flex;
+  align-items: center;
+  padding: 0 16px;
+  border-bottom: 0;
+  box-shadow: inset 0 -1px 0 var(--line-soft);
+  background: var(--surface);
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.brand {
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+}
+
+/* 버튼: 검정 알약 / 회색 알약 */
+.primary,
+.secondary,
+button.small,
+.mic,
+.cta {
+  border-radius: var(--pill);
+  font-weight: 600;
+  transition: transform 0.12s ease, opacity 0.12s ease, background-color 0.12s ease;
+}
+.primary {
+  min-height: 48px;
+  padding: 0 28px;
+  border: 0;
+  background: var(--ink);
+  color: #fff;
+}
+.primary:hover:not(:disabled) {
+  background: #39393b;
+}
+.secondary,
+button.small,
+.mic {
+  border: 0;
+  background: var(--cloud);
+  color: var(--ink);
+}
+.secondary {
+  min-height: 48px;
+  padding: 0 28px;
+}
+.secondary:hover:not(:disabled),
+button.small:hover:not(:disabled),
+.mic:hover:not(:disabled) {
+  background: var(--line-soft);
+}
+.primary:active:not(:disabled),
+.secondary:active:not(:disabled),
+button.small:active:not(:disabled) {
+  transform: scale(0.97);
+  opacity: 0.8;
+}
+.primary:disabled {
+  background: var(--line-soft);
+  color: var(--muted);
+}
+.mic.on {
+  background: var(--ink);
+  color: #fff;
+}
+
+/* 포커스: 파란 링 (색에만 기대지 않도록 두께도 충분히) */
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 3px;
+}
+
+/* 카드·상자: 모서리 0, 그림자 0, 1px 선 */
+.choice,
+.situation,
+.axis,
+.reveal,
+.moment,
+.compare,
+.attempt,
+.rewind-banner,
+.safety,
+.helpline,
+.notice,
+.cards li,
+.steps li,
+.demo,
+.custom-form,
+.custom-preview,
+.preview-line,
+.inner-scene,
+.msg,
+.final-cta,
+.compare-table,
+.table-wrap {
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* 선택지: 기본 흰 바탕+선, 고르면 검정 반전 (굵기도 함께 바뀜) */
+.choice {
+  border: 1px solid var(--line);
+  padding: 14px;
+}
+.choice:has(input:checked) {
+  border: 2px solid var(--ink);
+  padding: 13px;
+  background: var(--cloud);
+}
+.choice input {
+  accent-color: var(--ink);
+}
+
+.notice {
+  border: 0;
+  border-left: 3px solid var(--ink);
+  background: var(--cloud);
+  font-weight: 500;
+}
+.situation {
+  background: var(--cloud);
+}
+
+/* 입력칸: 회색 바탕, 누르면 흰 바탕+검정 테두리 */
+.composer textarea,
+.field input,
+.field textarea {
+  border: 2px solid transparent;
+  border-radius: 20px;
+  background: var(--cloud);
+  padding: 12px 16px;
+}
+.composer textarea:focus,
+.field input:focus,
+.field textarea:focus {
+  background: var(--surface);
+  border-color: var(--ink);
+  outline: none;
+  box-shadow: 0 0 0 6px var(--cloud);
+}
+
+/* 대화창 */
+.chat-status,
+.composer,
+.ended {
+  background: var(--surface);
+  border: 0;
+}
+.chat-status {
+  top: 60px;
+  box-shadow: inset 0 -1px 0 var(--line-soft);
+}
+.composer,
+.ended {
+  box-shadow: inset 0 1px 0 var(--line-soft);
+}
+.msg {
+  border: 1px solid var(--line-soft);
+}
+.msg.user {
+  border-color: var(--cloud);
+}
+
+/* 결과 */
+.quadrant {
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.axis,
+.moment {
+  border: 0;
+  background: var(--cloud);
+}
+.reveal {
+  border: 0;
+  background: var(--ink);
+  color: #fff;
+}
+.reveal .note,
+.reveal small {
+  color: #9e9ea0;
+}
+.reveal .triggers .met .mark {
+  color: #1eaa52;
+}
+.reveal .triggers .unmet .mark {
+  color: #ff6b6b;
+}
+.triggers .met .mark {
+  color: var(--success);
+}
+.scale .cell {
+  border-radius: 0;
+  border-color: var(--line);
+  color: var(--ink);
+}
+.scale .cell.now {
+  border: 2px solid var(--ink);
+  background: var(--ink);
+  color: #fff;
+}
+.badge {
+  border-radius: var(--pill);
+  border-color: var(--line);
+  padding: 2px 10px;
+  font-weight: 600;
+}
+.moment blockquote {
+  background: var(--surface);
+  border-left: 3px solid var(--ink);
+}
+.compare {
+  border: 1px solid var(--ink);
+}
+.attempt {
+  border-color: var(--line);
+}
+.attempt.current {
+  border: 2px solid var(--ink);
+}
+.rewind-banner {
+  border: 0;
+  border-left: 3px solid var(--ink);
+  background: var(--cloud);
+}
+.rewind-banner summary {
+  color: var(--ink);
+  text-decoration: underline;
+}
+
+/* 안전 안내는 눈에 띄게 */
+.safety {
+  border: 2px solid var(--ink);
+}
+.helpline {
+  border: 1px solid var(--line);
+}
+
+/* 장면(대사창) */
+.dialogue {
+  border-radius: 0;
+  box-shadow: none;
+}
+.nametag,
+.nametag-inline {
+  border-radius: var(--pill);
+  background: var(--ink);
+  color: #fff;
+}
+
+/* ---------- 첫 페이지: 검정 캠페인 타일 + 카탈로그 ---------- */
+.intro {
+  gap: 48px;
+}
+.intro h3 {
+  font-size: clamp(1.4rem, 4.5vw, 1.9rem);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+.hero {
+  background: var(--ink);
+  color: #fff;
+  margin: -16px -16px 0;
+  padding: 40px 20px 32px;
+}
+.hero h2 {
+  font-size: clamp(2rem, 8vw, 2.7rem);
+  font-weight: 900;
+  line-height: 1.02;
+  letter-spacing: -0.035em;
+  margin: 10px 0 16px;
+}
+.hero .eyebrow {
+  color: #fff;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.hero .lead {
+  color: #cacacb;
+}
+.hero .primary {
+  background: #fff;
+  color: var(--ink);
+}
+.hero .primary:hover {
+  background: var(--cloud);
+}
+.hero .text-link {
+  color: #fff;
+}
+.hero-bubble {
+  border-radius: 0;
+  background: #fff;
+  color: var(--ink);
+  border: 0;
+}
+.eyebrow {
+  color: var(--ink);
+}
+.cards li,
+.steps li {
+  border: 0;
+  background: var(--cloud);
+}
+.steps li::before {
+  border-radius: var(--pill);
+  background: var(--ink);
+  color: #fff;
+}
+.demo {
+  border: 0;
+  background: var(--cloud);
+}
+.compare-table th,
+.compare-table td {
+  border-color: var(--line);
+}
+.final-cta {
+  background: var(--ink);
+  color: #fff;
+  padding: 40px 20px;
+}
+.final-cta h3 {
+  font-size: clamp(1.6rem, 6vw, 2.4rem);
+}
+.final-cta .primary {
+  background: #fff;
+  color: var(--ink);
+}
+.text-link {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  font-weight: 500;
+}
+
+@media (max-width: 560px) {
+  .hero {
+    padding: 28px 16px 24px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .primary,
+  .secondary,
+  button.small {
+    transition: none;
+  }
+}
+
+/* 장면 상자도 모서리 0, 대사창은 얇은 검정 테두리 */
+.stage {
+  border-radius: 0;
+  border: 0;
+}
+.dialogue {
+  border: 2px solid var(--ink);
 }
