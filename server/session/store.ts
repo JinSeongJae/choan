@@ -1,0 +1,95 @@
+// 세션 저장소 (서버 메모리만. 로그인·영구 저장 없음).
+// 숨은 조건과 엔진 상태는 여기에만 있고, 브라우저로는 views.ts가 고른 공개 정보만 나간다.
+
+import { randomUUID } from "node:crypto";
+import type { AttemptSummary, ChatLine, FeedbackReport } from "../../shared/types";
+import type { SafetyCategory } from "../../shared/safety";
+import type { PersonalityId } from "../../shared/personalities";
+import type { EngineState, TurnEvents, ActingDirective } from "../engine/engine";
+import type { EngineRules } from "../engine/rules";
+import type { Judgment } from "../engine/judgment";
+import type { Scenario } from "../scenarios/schema";
+
+/** 한 턴의 기록. 피드백(밀린 순간)과 되감기의 근거 */
+export interface TurnLog {
+  turn: number;
+  userText: string;
+  reply: string;
+  judgment: Judgment;
+  judgeFallback: boolean;
+  events: TurnEvents;
+  directive: ActingDirective;
+  replySource: "llm" | "retry" | "fallback";
+  /** 이 턴을 하기 직전 상태 (되감기용 스냅샷) */
+  before: EngineState;
+  after: EngineState;
+}
+
+export interface Session {
+  id: string;
+  scenario: Scenario;
+  personality: PersonalityId;
+  goalIndex: number;
+  rules: EngineRules;
+  state: EngineState;
+  history: ChatLine[];
+  log: TurnLog[];
+  /** 위험 신호로 연습을 멈췄으면 그 범주 (멈춘 뒤에는 대화·피드백·되감기 모두 막는다) */
+  safetyStop: SafetyCategory | null;
+  /** 몇 번째 시도인지 (1부터) */
+  attempt: number;
+  /** 이번 시도가 몇 턴 직전으로 되감아 시작했는지 (첫 시도는 null) */
+  rewoundFrom: number | null;
+  /** 앞서 끝난 시도들의 요약 */
+  pastAttempts: AttemptSummary[];
+  /** 피드백 보고서 (대화가 끝난 뒤 한 번만 만든다) */
+  feedback?: Promise<FeedbackReport>;
+  /** 턴 처리 중이면 true (같은 세션에 동시 요청 막기) */
+  busy: boolean;
+  createdAt: number;
+}
+
+const MAX_SESSIONS = 500;
+const TTL_MS = 6 * 60 * 60 * 1000;
+
+export class SessionStore {
+  private sessions = new Map<string, Session>();
+
+  create(
+    data: Omit<
+      Session,
+      "id" | "busy" | "createdAt" | "log" | "attempt" | "rewoundFrom" | "pastAttempts" | "safetyStop"
+    >,
+  ): Session {
+    this.sweep();
+    const s: Session = {
+      ...data,
+      id: randomUUID(),
+      busy: false,
+      createdAt: Date.now(),
+      log: [],
+      attempt: 1,
+      rewoundFrom: null,
+      pastAttempts: [],
+      safetyStop: null,
+    };
+    this.sessions.set(s.id, s);
+    return s;
+  }
+
+  get(id: string): Session | undefined {
+    return this.sessions.get(id);
+  }
+
+  private sweep() {
+    const now = Date.now();
+    for (const [id, s] of this.sessions) {
+      if (now - s.createdAt > TTL_MS) this.sessions.delete(id);
+    }
+    while (this.sessions.size >= MAX_SESSIONS) {
+      const oldest = this.sessions.keys().next().value;
+      if (oldest === undefined) break;
+      this.sessions.delete(oldest);
+    }
+  }
+}

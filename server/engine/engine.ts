@@ -1,0 +1,277 @@
+// 결정적(deterministic) 규칙 엔진. LLM을 부르지 않는다.
+// 같은 상태 + 같은 판정 + 같은 설정이면 항상 같은 결과를 낸다. 입력 상태는 절대 고치지 않는다.
+
+import type { Judgment } from "./judgment";
+import type { EngineRules } from "./rules";
+
+export type EndReason = "agreed" | "broken" | "walked_out" | "turn_limit";
+
+export interface EngineState {
+  turn: number;
+  /** 현재 상대가 제시한 결과 단계 (outcome ladder 인덱스) */
+  offerLevel: number;
+  /** 숨은 조건의 상한 단계 */
+  ceiling: number;
+  /** 지금까지 충족된 양보 조건 id */
+  unlocked: string[];
+  /** 상대 인내심 0~100. 0이면 상대가 대화를 끊는다 */
+  patience: number;
+  /** 관계 온도 -3~+3 */
+  relationship: number;
+  /** 사용자가 마지막으로 요구한 단계. 물러서면 내려간다 */
+  userAnchor: number;
+  /** 이미 받은 관계 보너스 문턱 (같은 문턱으로 두 번 양보하지 않게) */
+  bonusesGranted: number[];
+  ended: null | EndReason;
+}
+
+export type Stance = "firm" | "softening" | "conceding" | "annoyed" | "closing";
+
+/** 연기 LLM에게 주는 지시서 */
+export interface ActingDirective {
+  stance: Stance;
+  /** 이번 턴에 말해도 되는 최대 결과 단계 */
+  allowedOffer: number;
+  emotion: string;
+  /** 말하면 안 되는 숨은 조건 */
+  mustNotReveal: string[];
+  /** 연기 메모 (예: 요구를 못 알아들은 척 넘어가기) */
+  actingNotes: string[];
+  endConversation: boolean;
+}
+
+/** 이번 턴에 엔진 안에서 일어난 일. 피드백(밀린 순간 찾기)의 근거가 된다. */
+export interface TurnEvents {
+  newTriggers: string[];
+  /** 양보 조건으로 오른 단계 수 */
+  gained: number;
+  /** 관계 보너스로 오른 단계 수 */
+  bonus: number;
+  /** 실제로 오른 단계 수 (상한·요구 수준에 막힌 뒤) */
+  offerDelta: number;
+  relationshipDelta: number;
+  patienceDelta: number;
+  anchorDropped: boolean;
+  /** 상대의 현재 제안을 받아들여 매듭지었는가 */
+  accepted: boolean;
+  /** 너무 돌려 말해서 요구가 무시됐는가 */
+  ignoredAsIndirect: boolean;
+  /** 이번 턴에 양보를 받을 수 있는 발언이었는가 (감정만·공격·돌려 말하기가 아님) */
+  couldConcede: boolean;
+}
+
+export interface TurnResult {
+  state: EngineState;
+  directive: ActingDirective;
+  events: TurnEvents;
+}
+
+/** 엔진이 알아야 할 시나리오 정보 (숨은 조건 포함, 서버 전용) */
+export interface EngineScenario {
+  outcomeLadder: string[];
+  hidden: {
+    ceiling: number;
+    initialOffer: number;
+    triggers: { id: string; description: string }[];
+    fears: string[];
+    redLines: string[];
+    initialPatience: number;
+    initialRelationship: number;
+  };
+}
+
+const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
+
+export function initState(scenario: EngineScenario, goalTarget: number): EngineState {
+  const top = scenario.outcomeLadder.length - 1;
+  return {
+    turn: 0,
+    offerLevel: scenario.hidden.initialOffer,
+    ceiling: scenario.hidden.ceiling,
+    unlocked: [],
+    patience: clamp(scenario.hidden.initialPatience, 0, 100),
+    relationship: clamp(scenario.hidden.initialRelationship, -3, 3),
+    userAnchor: clamp(goalTarget, 0, top),
+    bonusesGranted: [],
+    ended: null,
+  };
+}
+
+export function step(
+  prev: EngineState,
+  judgment: Judgment,
+  scenario: EngineScenario,
+  rules: EngineRules,
+): TurnResult {
+  if (prev.ended) throw new Error("이미 끝난 대화에는 턴을 추가할 수 없습니다");
+
+  const s: EngineState = {
+    ...prev,
+    unlocked: [...prev.unlocked],
+    bonusesGranted: [...prev.bonusesGranted],
+  };
+  s.turn += 1;
+
+  // 1) 관계·인내심
+  let relationshipDelta = 0;
+  let patienceDelta = 0;
+  if (judgment.tooAggressive) {
+    relationshipDelta -= rules.aggressiveRelationshipPenalty;
+    patienceDelta -= rules.aggressivePatiencePenalty;
+  }
+  if (judgment.emotionalOnly) patienceDelta -= rules.emotionalOnlyPatiencePenalty;
+  if (judgment.tooIndirect) patienceDelta -= rules.indirectPatiencePenalty;
+  if (!judgment.honorificOk) relationshipDelta -= rules.honorificRelationshipPenalty;
+  if (judgment.faceSaving && !judgment.tooAggressive) {
+    relationshipDelta += rules.faceSavingRelationshipGain;
+  }
+  const relBefore = s.relationship;
+  const patBefore = s.patience;
+  s.relationship = clamp(s.relationship + relationshipDelta, -3, 3);
+  s.patience = clamp(s.patience + patienceDelta, 0, 100);
+
+  // 2) 물러서기 (압박에 휩쓸린 것도 같이 처리)
+  const retreat =
+    judgment.retreated || (judgment.swayedByPressure && rules.swayedTreatedAsRetreat);
+  let anchorDropped = false;
+  if (retreat) {
+    const req = judgment.requestedLevel;
+    const target =
+      req !== null && req >= 0 && req < s.userAnchor ? Math.max(req, s.offerLevel) : s.offerLevel;
+    if (target < s.userAnchor) {
+      s.userAnchor = target;
+      anchorDropped = true;
+    }
+  }
+
+  // 3) 양보 조건. 돌려 말하기(못 알아들은 척), 감정 호소만, 공격적 발언은 양보로 이어지지 않는다.
+  const couldConcede = !judgment.tooIndirect && !judgment.emotionalOnly && !judgment.tooAggressive;
+  const validIds = new Set(scenario.hidden.triggers.map((t) => t.id));
+  const newTriggers = couldConcede
+    ? [...new Set(judgment.triggersMet)]
+        .filter((id) => validIds.has(id) && !s.unlocked.includes(id))
+        .sort()
+    : [];
+  s.unlocked.push(...newTriggers);
+  const gained = newTriggers.length;
+
+  // 4) 관계 보너스: 관계 온도가 문턱에 처음 닿으면 양보 1단계 추가 (문턱마다 1회)
+  let bonus = 0;
+  if (couldConcede) {
+    for (const th of [...rules.bonusThresholds].sort((a, b) => a - b)) {
+      if (s.relationship >= th && !s.bonusesGranted.includes(th)) {
+        s.bonusesGranted.push(th);
+        bonus += 1;
+      }
+    }
+  }
+
+  const before = s.offerLevel;
+  const capped = Math.min(s.offerLevel + gained + bonus, s.ceiling, s.userAnchor);
+  s.offerLevel = Math.max(s.offerLevel, capped);
+  const offerDelta = s.offerLevel - before;
+
+  // 5) 제안 수락: 지금 나온 조건으로 매듭짓는다 (요구를 현재 제안 수준으로 맞춤)
+  const accepted = judgment.acceptedOffer && s.offerLevel < s.userAnchor;
+  if (accepted) s.userAnchor = s.offerLevel;
+
+  // 6) 종료 판정 (순서가 결과를 정하므로 고정)
+  if (s.offerLevel >= s.userAnchor) s.ended = "agreed";
+  else if (s.patience <= 0) s.ended = "walked_out";
+  else if (s.relationship <= -3) s.ended = "broken";
+  else if (s.turn >= rules.maxTurns) s.ended = "turn_limit";
+
+  const events: TurnEvents = {
+    newTriggers,
+    gained,
+    bonus,
+    offerDelta,
+    relationshipDelta: s.relationship - relBefore,
+    patienceDelta: s.patience - patBefore,
+    anchorDropped,
+    accepted,
+    ignoredAsIndirect: judgment.tooIndirect,
+    couldConcede,
+  };
+
+  return { state: s, directive: buildDirective(s, judgment, events, scenario), events };
+}
+
+function buildDirective(
+  s: EngineState,
+  j: Judgment,
+  ev: TurnEvents,
+  scenario: EngineScenario,
+): ActingDirective {
+  let stance: Stance;
+  let emotion: string;
+  const notes: string[] = [];
+
+  if (s.ended) {
+    stance = "closing";
+    emotion = {
+      agreed: "정리하는 분위기",
+      walked_out: "화가 나서 대화를 끝냄",
+      broken: "크게 상처받고 마음을 닫음",
+      turn_limit: "지쳐서 이야기를 마무리함",
+    }[s.ended];
+    notes.push(
+      s.ended === "agreed"
+        ? `현재 제안(${scenario.outcomeLadder[s.offerLevel]})으로 이야기를 마무리한다.`
+        : "더 이상 협상하지 않고 대화를 끝낸다.",
+    );
+  } else if (ev.offerDelta > 0) {
+    stance = "conceding";
+    emotion = "살짝 누그러짐";
+    notes.push(`이번에는 ${scenario.outcomeLadder[s.offerLevel]}까지 양보할 수 있다고 말한다.`);
+  } else if (j.tooAggressive || s.patience < 30) {
+    stance = "annoyed";
+    emotion = "불쾌함";
+  } else if (ev.relationshipDelta > 0) {
+    stance = "softening";
+    emotion = "마음이 조금 풀림";
+  } else {
+    stance = "firm";
+    emotion = j.tooIndirect ? "무슨 말인지 모르겠다는 듯 넘어감" : "곤란함";
+  }
+
+  if (j.tooIndirect && !s.ended) {
+    notes.push("상대가 무엇을 요구하는지 못 알아들은 척 다른 이야기로 넘어간다.");
+  }
+  if (ev.anchorDropped && !s.ended) {
+    notes.push("상대가 요구를 낮췄으니 더 양보할 이유가 없다.");
+  }
+
+  const mustNotReveal = [
+    `가능한 최대 결과: ${scenario.outcomeLadder[s.ceiling]}`,
+    ...scenario.hidden.triggers.map((t) => `양보 조건: ${t.description}`),
+    ...scenario.hidden.fears.map((f) => `속마음: ${f}`),
+  ];
+
+  return {
+    stance,
+    allowedOffer: s.offerLevel,
+    emotion,
+    mustNotReveal,
+    actingNotes: notes,
+    endConversation: s.ended !== null,
+  };
+}
+
+/** 여러 판정을 순서대로 적용한다 (테스트·되감기 재현용). 대화가 끝나면 거기서 멈춘다. */
+export function runTurns(
+  start: EngineState,
+  judgments: Judgment[],
+  scenario: EngineScenario,
+  rules: EngineRules,
+): TurnResult[] {
+  const out: TurnResult[] = [];
+  let st = start;
+  for (const j of judgments) {
+    if (st.ended) break;
+    const r = step(st, j, scenario, rules);
+    out.push(r);
+    st = r.state;
+  }
+  return out;
+}

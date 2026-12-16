@@ -1,0 +1,233 @@
+import { describe, expect, it } from "vitest";
+import request from "supertest";
+import { createApp, type AppDeps } from "../server/app";
+import { neutralJudgment, type Judgment } from "../server/engine/judgment";
+import { findMoments, headlineOf, quadrantOf } from "../server/feedback/moments";
+import { eul, eun, ro } from "../shared/josa";
+import { buildReport, coachPrompts, type Coach } from "../server/feedback/report";
+import { initState, step } from "../server/engine/engine";
+import { resolveRules } from "../server/engine/rules";
+import { getScenario } from "../server/scenarios/loader";
+import type { Session, TurnLog } from "../server/session/store";
+import type { FeedbackReport, SessionView } from "../shared/types";
+
+const salary = getScenario("salary");
+const rules = resolveRules(salary.rules, "rulebook");
+const j = (over: Partial<Judgment> = {}): Judgment => ({ ...neutralJudgment(), ...over });
+
+/** 판정 목록으로 엔진을 돌려 세션을 만든다 (LLM 없음) */
+function sessionFrom(turns: [string, Partial<Judgment>][], goalIndex = 0): Session {
+  let state = initState(salary, salary.goalOptions[goalIndex]!.target);
+  const log: TurnLog[] = [];
+  const history: Session["history"] = [{ speaker: "counterpart", text: salary.openingLine }];
+  for (const [text, over] of turns) {
+    if (state.ended) break;
+    const judgment = j(over);
+    const r = step(state, judgment, salary, rules);
+    history.push({ speaker: "user", text }, { speaker: "counterpart", text: "(대사)" });
+    log.push({
+      turn: r.state.turn, userText: text, reply: "(대사)", judgment, judgeFallback: false,
+      events: r.events, directive: r.directive, replySource: "llm", before: state, after: r.state,
+    });
+    state = r.state;
+  }
+  return {
+    id: "t", scenario: salary, personality: "rulebook", goalIndex, rules, state, history, log,
+    busy: false, createdAt: 0, attempt: 1, rewoundFrom: null, pastAttempts: [], safetyStop: null,
+  };
+}
+
+const okCoach: Coach = async (_s, found) => ({
+  summary: "요약입니다.",
+  moments: found.map((m) => ({
+    turn: m.turn,
+    innerFeeling: `속마음 ${m.turn}`,
+    alternatives: [`대안 ${m.turn}-1`, `대안 ${m.turn}-2`, `대안 ${m.turn}-3`],
+  })),
+});
+
+describe("밀린 순간 찾기 (코드, 결정적)", () => {
+  it("발표 데모: '그럼 어쩔 수 없죠'가 스스로 물러선 순간으로 잡힌다", () => {
+    const s = sessionFrom([
+      ["올해는 어렵다니 아쉽네요", { emotionalOnly: true, quote: "아쉽네요" }],
+      ["그럼 어쩔 수 없죠", { retreated: true, quote: "그럼 어쩔 수 없죠" }],
+    ]);
+    const m = findMoments(s.log, salary);
+    expect(m.map((x) => [x.turn, x.kind])).toEqual([
+      [1, "emotional_only"],
+      [2, "retreat"],
+    ]);
+    expect(m[1]!.quote).toBe("그럼 어쩔 수 없죠");
+    expect(m[1]!.why).toContain("5%에서 0%로 스스로");
+    expect(m[1]!.why).toContain("5%까지 양보할 수 있었어요");
+  });
+
+  it("인용은 항상 사용자 원문의 부분 문자열이다 (판정 인용이 틀리면 발언 전체)", () => {
+    const s = sessionFrom([["음 그냥 생각해 보시라고요", { tooIndirect: true, quote: "내가 하지 않은 말" }]]);
+    const [m] = findMoments(s.log, salary);
+    expect(m!.quote).toBe("음 그냥 생각해 보시라고요");
+  });
+
+  it("최대 3개, 점수가 큰 순간을 고르고 턴 순서로 돌려준다", () => {
+    const s = sessionFrom([
+      ["a", { honorificOk: false }],
+      ["b", { emotionalOnly: true }],
+      ["c", { tooAggressive: true }],
+      ["d", {}], // 근거·대안 없음 → missed
+      ["e", { retreated: true }],
+    ]);
+    expect(findMoments(s.log, salary).map((m) => [m.turn, m.kind])).toEqual([
+      [2, "emotional_only"],
+      [3, "aggressive"],
+      [5, "retreat"],
+    ]);
+  });
+
+  it("양보를 받은 턴, 근거·대안이 있는 턴은 밀린 순간이 아니다", () => {
+    const s = sessionFrom([
+      ["매출 20%", { triggersMet: ["performance_evidence"], evidence: true }],
+      ["대안", { alternativeProposed: true, triggersMet: ["alternative_proposal"] }],
+    ]);
+    expect(findMoments(s.log, salary)).toEqual([]);
+  });
+
+  it("조사 '로/으로'를 받침에 맞게 붙인다", () => {
+    expect(ro("0%")).toBe("0%로");
+    expect(ro("사과만")).toBe("사과만으로");
+    expect(ro("마지못해 허락")).toBe("마지못해 허락으로");
+    expect(ro("시간대 조심 약속 받기")).toBe("시간대 조심 약속 받기로");
+    expect(ro("매트 설치 약속")).toBe("매트 설치 약속으로");
+    expect(ro("서울")).toBe("서울로");
+    expect(eun("팀장")).toBe("팀장은");
+    expect(eun("어머니")).toBe("어머니는");
+    expect(eul("위층 이웃")).toBe("위층 이웃을");
+    expect(eul("어머니")).toBe("어머니를");
+  });
+
+  it("첫 시도 제목: 목표엔 못 미쳐도 얻어 낸 것을 먼저 말한다", () => {
+    const base = { quadrant: "lose_keep" as const, agreed: true, goalMet: false, initialOffer: 0, attempts: [] };
+    expect(headlineOf({ ...base, offerLevel: 4, outcomeLabel: "4%" }).text).toBe(
+      "목표엔 조금 못 미쳤지만, 4%를 얻어 내고 관계도 지켰어요.",
+    );
+    expect(headlineOf({ ...base, offerLevel: 2, outcomeLabel: "시간대 조심 약속", quadrant: "lose_lose" }).text).toBe(
+      "시간대 조심 약속을 얻어 냈지만, 관계가 상했어요.",
+    );
+    expect(headlineOf({ ...base, offerLevel: 0, outcomeLabel: "0%" }).text).toBe(
+      "관계는 지켰지만, 원하는 것은 얻지 못했어요.",
+    );
+  });
+
+  it("되감은 시도 제목: 지난 시도와 비교한다", () => {
+    const at = (attempt: number, outcomeLevel: number | null, relationship: number) => ({
+      attempt, fromTurn: attempt > 1 ? 1 : null, outcomeLabel: outcomeLevel === null ? "합의 없음" : `${outcomeLevel}%`,
+      outcomeLevel, agreed: outcomeLevel !== null, goalMet: false, relationship, turns: 3,
+    });
+    const h = (prev: ReturnType<typeof at>, cur: ReturnType<typeof at>) =>
+      headlineOf({ quadrant: "lose_keep", agreed: true, goalMet: false, offerLevel: 0, initialOffer: 0, outcomeLabel: "", attempts: [prev, cur] });
+    expect(h(at(1, 0, 0), at(2, 4, 2)).text).toBe("다시 해 보니 0%에서 4%까지 올렸어요. 관계도 더 좋아졌어요.");
+    expect(h(at(1, 0, 0), at(2, 3, 0)).text).toBe("다시 해 보니 0%에서 3%까지 올렸어요.");
+    expect(h(at(1, null, 0), at(2, 1, 0)).text).toBe("다시 해 보니 합의 없음에서 1%까지 올렸어요.");
+    expect(h(at(1, 0, 0), at(2, 0, 1)).tone).toBe("better");
+    expect(h(at(1, 4, 2), at(2, 0, 0)).tone).toBe("worse");
+    expect(h(at(1, 0, 0), at(2, 0, 0)).tone).toBe("same");
+  });
+
+  it("두 축 결과", () => {
+    expect(quadrantOf(true, 0, 0)).toBe("win_keep");
+    expect(quadrantOf(true, 0, -2)).toBe("win_lose");
+    expect(quadrantOf(false, 0, 1)).toBe("lose_keep");
+    expect(quadrantOf(false, 1, 0)).toBe("lose_lose");
+  });
+});
+
+describe("피드백 보고서", () => {
+  it("데모: 0% · 관계 0, 숨은 조건 공개(상한 5%, 조건 ✗✗✗, 속마음)", async () => {
+    const s = sessionFrom([["그럼 어쩔 수 없죠", { retreated: true }]]);
+    const r = await buildReport(s, okCoach);
+    expect(r.outcome).toMatchObject({ agreedLabel: "0%", goalMet: false, ended: "agreed" });
+    expect(r.relationship).toMatchObject({ start: 0, end: 0 });
+    expect(r.quadrant).toBe("lose_keep");
+    expect(r.reveal.ceilingLabel).toBe("5%");
+    expect(r.reveal.triggers.map((t) => t.met)).toEqual([false, false, false]);
+    expect(r.reveal.fears).toContain("이 직원이 퇴사할까 봐");
+    expect(r.moments).toHaveLength(1);
+    expect(r.moments[0]).toMatchObject({ turn: 1, kind: "retreat", innerFeeling: "속마음 1" });
+    expect(r.moments[0]!.alternatives).toEqual(["대안 1-1", "대안 1-2"]); // 최대 2개
+    expect(r.coachFallback).toBe(false);
+  });
+
+  it("이겼지만 관계를 잃은 경우를 구분한다", async () => {
+    const s = sessionFrom(
+      [
+        ["매출", { triggersMet: ["performance_evidence"], tooAggressive: false, honorificOk: false }],
+        ["시세", { triggersMet: ["market_rate"], honorificOk: false }],
+        ["대안", { triggersMet: ["alternative_proposal"], honorificOk: false }],
+      ],
+      1, // 목표 3%
+    );
+    const r = await buildReport(s, okCoach);
+    expect(r.outcome.goalMet).toBe(true);
+    expect(r.relationship.end).toBeLessThan(0);
+    expect(r.quadrant).toBe("win_lose");
+    expect(r.quadrantText).toContain("관계를 잃었어요");
+  });
+
+  it("코칭 LLM이 실패해도 기본 문구로 보고서를 만든다", async () => {
+    const s = sessionFrom([["그럼 어쩔 수 없죠", { retreated: true }]]);
+    const r = await buildReport(s, async () => {
+      throw new Error("down");
+    });
+    expect(r.coachFallback).toBe(true);
+    expect(r.moments[0]!.alternatives).toHaveLength(1);
+    expect(r.moments[0]!.innerFeeling.length).toBeGreaterThan(0);
+  });
+
+  it("끝나지 않은 대화에는 보고서를 만들지 않는다", async () => {
+    const s = sessionFrom([["매출", { triggersMet: ["performance_evidence"] }]]);
+    await expect(buildReport(s, okCoach)).rejects.toThrow();
+  });
+
+  it("코칭 프롬프트에 숨은 조건과 밀린 순간이 들어간다 (서버 안에서만 쓰임)", () => {
+    const s = sessionFrom([["그럼 어쩔 수 없죠", { retreated: true }]]);
+    const { user } = coachPrompts(s, findMoments(s.log, salary));
+    expect(user).toContain("5%");
+    expect(user).toContain("퇴사");
+    expect(user).toContain("turn 1");
+  });
+});
+
+describe("API: 피드백은 대화가 끝난 뒤에만", () => {
+  const judge: AppDeps["judge"] = async ({ utterance }) => ({
+    judgment: j(utterance.includes("어쩔") ? { retreated: true } : {}),
+    fallback: false,
+    cached: false,
+  });
+  const actFake: AppDeps["act"] = async () => ({ text: "네.", source: "llm", violations: [] });
+
+  it("진행 중이면 409, 끝나면 공개하고, 같은 보고서를 다시 준다", async () => {
+    let calls = 0;
+    const a = createApp({
+      judge,
+      act: actFake,
+      coach: async (s, f) => {
+        calls++;
+        return okCoach(s, f);
+      },
+    });
+    const v = (await request(a).post("/api/sessions").send({ scenarioId: "salary", personality: "rulebook", goalIndex: 0 })).body as SessionView;
+    const r0 = await request(a).get(`/api/sessions/${v.sessionId}/feedback`).expect(409);
+    expect(JSON.stringify(r0.body)).not.toContain("5%까지");
+    expect(JSON.stringify(r0.body)).not.toContain("퇴사");
+
+    await request(a).post(`/api/sessions/${v.sessionId}/turns`).send({ text: "음 그렇군요" }).expect(200);
+    await request(a).get(`/api/sessions/${v.sessionId}/feedback`).expect(409);
+    await request(a).post(`/api/sessions/${v.sessionId}/turns`).send({ text: "그럼 어쩔 수 없죠" }).expect(200);
+
+    const r1 = (await request(a).get(`/api/sessions/${v.sessionId}/feedback`).expect(200)).body as FeedbackReport;
+    expect(r1.reveal.ceilingLabel).toBe("5%");
+    expect(r1.moments.map((m) => m.kind)).toEqual(["missed", "retreat"]);
+    const r2 = (await request(a).get(`/api/sessions/${v.sessionId}/feedback`).expect(200)).body;
+    expect(r2).toEqual(r1);
+    expect(calls).toBe(1);
+  });
+});

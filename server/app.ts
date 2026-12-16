@@ -1,0 +1,235 @@
+import express, { type NextFunction, type Request, type Response } from "express";
+import { z } from "zod";
+import { PERSONALITY_IDS } from "../shared/personalities";
+import type { ApiErrorBody, ChatLine, TurnResponse } from "../shared/types";
+import { initState, step } from "./engine/engine";
+import { resolveRules } from "./engine/rules";
+import { loadScenarios } from "./scenarios/loader";
+import { judgeUtterance, type JudgeInput, type JudgeOutput } from "./llm/judge";
+import { act, type ActInput, type ActOutput } from "./llm/actor";
+import { SessionStore } from "./session/store";
+import { rewind, RewindError } from "./session/rewind";
+import { detectRiskKeywords } from "./safety/detect";
+import { safetyNotice, type SafetyCategory } from "../shared/safety";
+import { buildReport, llmCoach, type Coach } from "./feedback/report";
+import { moodOf, publicScenario, sessionView } from "./session/views";
+
+export interface AppDeps {
+  judge: (input: JudgeInput) => Promise<JudgeOutput>;
+  act: (input: ActInput) => Promise<ActOutput>;
+  store: SessionStore;
+  coach: Coach;
+}
+
+export const MAX_UTTERANCE = 500;
+
+const StartBody = z.object({
+  scenarioId: z.string(),
+  personality: z.enum(PERSONALITY_IDS),
+  goalIndex: z.number().int().min(0),
+});
+
+const TurnBody = z.object({
+  text: z.string().trim().min(1, "할 말을 입력해 주세요").max(MAX_UTTERANCE, `${MAX_UTTERANCE}자 이내로 입력해 주세요`),
+});
+
+const RewindBody = z.object({ turn: z.number().int().min(1) });
+
+class HttpError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+export function createApp(partial: Partial<AppDeps> = {}) {
+  const deps: AppDeps = {
+    judge: judgeUtterance,
+    act,
+    store: new SessionStore(),
+    coach: llmCoach,
+    ...partial,
+  };
+  const scenarios = loadScenarios();
+  const app = express();
+  app.use(express.json({ limit: "16kb" }));
+
+  app.get("/api/health", (_req, res) => {
+    res.json({ ok: true });
+  });
+
+  app.get("/api/scenarios", (_req, res) => {
+    // 발표 데모 순서: 연봉 협상을 맨 앞에
+    const order = ["salary", "holiday", "noise"];
+    const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
+    const list = [...scenarios.values()].sort((a, b) => rank(a.id) - rank(b.id));
+    res.json(list.map(publicScenario));
+  });
+
+  app.post("/api/sessions", (req, res) => {
+    const body = StartBody.safeParse(req.body);
+    if (!body.success) throw new HttpError(400, "설정 값이 올바르지 않습니다");
+    const scenario = scenarios.get(body.data.scenarioId);
+    if (!scenario) throw new HttpError(404, "없는 상황입니다");
+    if (!scenario.personalityOptions.includes(body.data.personality)) {
+      throw new HttpError(400, "이 상황에서 고를 수 없는 성격입니다");
+    }
+    const goal = scenario.goalOptions[body.data.goalIndex];
+    if (!goal) throw new HttpError(400, "없는 목표입니다");
+
+    const session = deps.store.create({
+      scenario,
+      personality: body.data.personality,
+      goalIndex: body.data.goalIndex,
+      rules: resolveRules(scenario.rules, body.data.personality),
+      state: initState(scenario, goal.target),
+      history: [{ speaker: "counterpart", text: scenario.openingLine }],
+    });
+    res.status(201).json(sessionView(session));
+  });
+
+  app.get("/api/sessions/:id", (req, res) => {
+    const s = deps.store.get(req.params.id);
+    if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
+    res.json(sessionView(s));
+  });
+
+  app.post("/api/sessions/:id/turns", async (req, res) => {
+    const s = deps.store.get(req.params.id);
+    if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
+    if (s.safetyStop) throw new HttpError(409, "안전 안내로 연습이 멈춘 대화입니다");
+    if (s.state.ended) throw new HttpError(409, "이미 끝난 대화입니다");
+    if (s.busy) throw new HttpError(409, "앞의 말에 대한 대답을 기다리는 중입니다");
+    const body = TurnBody.safeParse(req.body);
+    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "입력이 올바르지 않습니다");
+    const text = body.data.text;
+
+    // 위험 신호로 연습을 멈춘다. 상대 대사는 만들지 않고, 이 발언은 대화 기록에도 남기지 않는다.
+    const stop = (category: SafetyCategory): TurnResponse => {
+      s.safetyStop = category;
+      console.warn(`[safety] 연습 중단: ${category}`);
+      return {
+        reply: null,
+        turn: s.state.turn,
+        maxTurns: s.rules.maxTurns,
+        mood: "neutral",
+        ended: null,
+        safety: safetyNotice(category),
+      };
+    };
+
+    // 1) 분명한 위험 표현은 LLM을 부르지 않고 바로 멈춘다
+    const keywordRisk = detectRiskKeywords(text);
+    if (keywordRisk) {
+      res.json(stop(keywordRisk));
+      return;
+    }
+
+    s.busy = true;
+    try {
+      // LLM 호출이 모두 끝난 뒤에만 세션을 바꾼다 (중간에 실패하면 이 턴은 없던 일)
+      const judged = await deps.judge({
+        scenario: s.scenario,
+        personality: s.personality,
+        history: s.history,
+        utterance: text,
+      });
+      // 2) 판정 LLM이 돌려 말한 위험 신호를 잡으면 멈춘다
+      if (judged.judgment.risk !== "none") {
+        res.json(stop(judged.judgment.risk));
+        return;
+      }
+      const before = s.state;
+      const result = step(before, judged.judgment, s.scenario, s.rules);
+      const history: ChatLine[] = [...s.history, { speaker: "user", text }];
+      const line = await deps.act({
+        scenario: s.scenario,
+        personality: s.personality,
+        history,
+        directive: result.directive,
+      });
+
+      s.history = [...history, { speaker: "counterpart", text: line.text }];
+      s.state = result.state;
+      s.log.push({
+        turn: result.state.turn,
+        userText: text,
+        reply: line.text,
+        judgment: judged.judgment,
+        judgeFallback: judged.fallback,
+        events: result.events,
+        directive: result.directive,
+        replySource: line.source,
+        before,
+        after: result.state,
+      });
+
+      const out: TurnResponse = {
+        reply: line.text,
+        turn: result.state.turn,
+        maxTurns: s.rules.maxTurns,
+        mood: moodOf(result.state, result.directive.stance),
+        ended: result.state.ended,
+        safety: null,
+      };
+      res.json(out);
+    } catch (e) {
+      console.error("[turn] LLM 호출 실패:", e instanceof Error ? e.message : e);
+      throw new HttpError(502, "상대의 대답을 만들지 못했습니다. 잠시 후 같은 말을 다시 보내 주세요");
+    } finally {
+      s.busy = false;
+    }
+  });
+
+  // 숨은 조건 공개는 여기서만, 대화가 끝난 뒤에만 한다
+  app.get("/api/sessions/:id/feedback", async (req, res) => {
+    const s = deps.store.get(req.params.id);
+    if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
+    if (s.safetyStop) throw new HttpError(409, "안전 안내로 연습이 멈춘 대화입니다");
+    if (!s.state.ended) throw new HttpError(409, "대화가 끝난 뒤에 결과를 볼 수 있습니다");
+    s.feedback ??= buildReport(s, deps.coach);
+    try {
+      res.json(await s.feedback);
+    } catch (e) {
+      s.feedback = undefined;
+      console.error("[feedback] 실패:", e instanceof Error ? e.message : e);
+      throw new HttpError(502, "결과를 만들지 못했습니다. 잠시 후 다시 시도해 주세요");
+    }
+  });
+
+  app.post("/api/sessions/:id/rewind", (req, res) => {
+    const s = deps.store.get(req.params.id);
+    if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
+    if (s.busy) throw new HttpError(409, "처리 중입니다. 잠시 후 다시 시도해 주세요");
+    if (s.safetyStop) throw new HttpError(409, "안전 안내로 연습이 멈춘 대화입니다");
+    const body = RewindBody.safeParse(req.body);
+    if (!body.success) throw new HttpError(400, "되감을 턴이 올바르지 않습니다");
+    try {
+      rewind(s, body.data.turn);
+    } catch (e) {
+      if (e instanceof RewindError) throw new HttpError(409, e.message);
+      throw e;
+    }
+    res.json(sessionView(s));
+  });
+
+  app.use("/api", (_req, _res, next) => next(new HttpError(404, "없는 주소입니다")));
+
+  // 오류는 한국어 메시지만 돌려준다 (내부 정보·스택은 보내지 않음)
+  app.use((err: unknown, _req: Request, res: Response<ApiErrorBody>, _next: NextFunction) => {
+    if (err instanceof HttpError) {
+      res.status(err.status).json({ error: err.message });
+      return;
+    }
+    if (err instanceof SyntaxError) {
+      res.status(400).json({ error: "요청 형식이 올바르지 않습니다" });
+      return;
+    }
+    console.error(err);
+    res.status(500).json({ error: "서버 오류가 났습니다" });
+  });
+
+  return app;
+}

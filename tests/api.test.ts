@@ -1,0 +1,192 @@
+import { describe, expect, it } from "vitest";
+import request from "supertest";
+import { createApp, type AppDeps } from "../server/app";
+import { neutralJudgment, type Judgment } from "../server/engine/judgment";
+import { loadScenarios } from "../server/scenarios/loader";
+import type { SessionView, TurnResponse } from "../shared/types";
+
+// 가짜 LLM: 발언에 들어간 낱말로 판정을 정한다
+function fakeJudge(map: Record<string, Partial<Judgment>>): AppDeps["judge"] {
+  return async ({ utterance }) => {
+    const key = Object.keys(map).find((k) => utterance.includes(k));
+    return { judgment: { ...neutralJudgment(), ...(key ? map[key] : {}) }, fallback: false, cached: false };
+  };
+}
+const fakeAct: AppDeps["act"] = async ({ directive }) => ({
+  text: `(${directive.stance}) 네, 알겠습니다.`,
+  source: "llm",
+  violations: [],
+});
+
+const JUDGMENTS: Record<string, Partial<Judgment>> = {
+  어쩔: { retreated: true },
+  매출: { triggersMet: ["performance_evidence"], evidence: true, faceSaving: true },
+  대안: { triggersMet: ["alternative_proposal"], alternativeProposed: true, faceSaving: true },
+  시세: { triggersMet: ["market_rate"], evidence: true },
+  화남: { tooAggressive: true },
+};
+
+const app = (over: Partial<AppDeps> = {}) =>
+  createApp({ judge: fakeJudge(JUDGMENTS), act: fakeAct, ...over });
+
+// ---------------------------------------------------------------- 숨은 조건 누설 검사
+
+const FORBIDDEN_KEYS = new Set([
+  "hidden", "ceiling", "offerLevel", "unlocked", "patience", "userAnchor", "bonusesGranted",
+  "triggers", "fears", "redLines", "guardKeywords", "ladderPhrases", "fallbackLines",
+  "directive", "judgment", "log", "events", "rules", "outcomeLadder", "initialPatience",
+  "mustNotReveal", "actingNotes", "stance", "allowedOffer",
+]);
+
+function allKeys(node: unknown, out: string[] = []): string[] {
+  if (Array.isArray(node)) node.forEach((n) => allKeys(n, out));
+  else if (node && typeof node === "object") {
+    for (const [k, v] of Object.entries(node)) {
+      out.push(k);
+      allKeys(v, out);
+    }
+  }
+  return out;
+}
+
+const scenarios = loadScenarios();
+function hiddenStrings(): string[] {
+  const out: string[] = [];
+  for (const s of scenarios.values()) {
+    for (const t of s.hidden.triggers) out.push(t.id, t.description);
+    out.push(...s.hidden.fears, ...s.hidden.redLines, ...s.hidden.guardKeywords);
+  }
+  return out.filter((x) => x.length >= 2);
+}
+
+function expectNoLeak(body: unknown) {
+  const keys = allKeys(body).filter((k) => FORBIDDEN_KEYS.has(k));
+  expect(keys, "숨은 필드가 응답에 있음").toEqual([]);
+  const text = JSON.stringify(body);
+  const leaked = hiddenStrings().filter((h) => text.includes(h));
+  expect(leaked, "숨은 조건 문구가 응답에 있음").toEqual([]);
+}
+
+// ---------------------------------------------------------------- 테스트
+
+describe("API: 보안 원칙 - 대화 중 숨은 조건은 브라우저로 나가지 않는다", () => {
+  it("상황 목록", async () => {
+    const res = await request(app()).get("/api/scenarios").expect(200);
+    expect(res.body).toHaveLength(3);
+    expectNoLeak(res.body);
+  });
+
+  it("모든 시나리오·성격의 세션 시작 응답", async () => {
+    const a = app();
+    for (const s of scenarios.values()) {
+      for (const p of s.personalityOptions) {
+        const res = await request(a)
+          .post("/api/sessions")
+          .send({ scenarioId: s.id, personality: p, goalIndex: 0 })
+          .expect(201);
+        expectNoLeak(res.body);
+      }
+    }
+  });
+
+  it("대화 턴 응답과 세션 조회 응답 (끝날 때까지 매 턴)", async () => {
+    const a = app();
+    const start = await request(a)
+      .post("/api/sessions")
+      .send({ scenarioId: "salary", personality: "rulebook", goalIndex: 0 })
+      .expect(201);
+    const id = (start.body as SessionView).sessionId;
+    for (const text of ["매출이 늘었습니다", "대안이 있습니다", "그냥 그렇다고요", "시세가 높습니다"]) {
+      const turn = await request(a).post(`/api/sessions/${id}/turns`).send({ text }).expect(200);
+      expectNoLeak(turn.body);
+      const view = await request(a).get(`/api/sessions/${id}`).expect(200);
+      expectNoLeak(view.body);
+      if ((turn.body as TurnResponse).ended) break;
+    }
+  });
+});
+
+describe("API: 대화 흐름", () => {
+  async function start(a: ReturnType<typeof app>, goalIndex = 0) {
+    const res = await request(a)
+      .post("/api/sessions")
+      .send({ scenarioId: "salary", personality: "rulebook", goalIndex })
+      .expect(201);
+    return res.body as SessionView;
+  }
+
+  it("세션을 시작하면 상대의 첫 대사가 나온다", async () => {
+    const v = await start(app());
+    expect(v.history).toEqual([{ speaker: "counterpart", text: scenarios.get("salary")!.openingLine }]);
+    expect(v).toMatchObject({ turn: 0, maxTurns: 10, mood: "neutral", ended: null, goalLabel: "5% 인상 받기" });
+  });
+
+  it("바로 물러서면 한 턴 만에 합의로 끝나고, 더 말할 수 없다", async () => {
+    const a = app();
+    const { sessionId } = await start(a);
+    const r = await request(a).post(`/api/sessions/${sessionId}/turns`).send({ text: "그럼 어쩔 수 없죠" }).expect(200);
+    expect(r.body).toMatchObject({ turn: 1, ended: "agreed", mood: "agreed" });
+    await request(a).post(`/api/sessions/${sessionId}/turns`).send({ text: "잠깐만요" }).expect(409);
+  });
+
+  it("양보를 받으면 표정이 '양보'로 바뀐다", async () => {
+    const a = app();
+    const { sessionId } = await start(a);
+    const r = await request(a).post(`/api/sessions/${sessionId}/turns`).send({ text: "매출이 늘었습니다" }).expect(200);
+    expect(r.body.mood).toBe("yielding");
+    const v = await request(a).get(`/api/sessions/${sessionId}`).expect(200);
+    expect(v.body.history).toHaveLength(3);
+  });
+
+  it("공격적인 말을 반복하면 상대가 대화를 끊는다", async () => {
+    const a = app();
+    const { sessionId } = await start(a);
+    let last: TurnResponse | undefined;
+    for (let i = 0; i < 3; i++) {
+      last = (await request(a).post(`/api/sessions/${sessionId}/turns`).send({ text: "화남" }).expect(200)).body;
+    }
+    expect(last).toMatchObject({ ended: "walked_out", mood: "walked_out" });
+  });
+
+  it("LLM이 실패하면 502를 돌려주고 그 턴은 없던 일이 된다", async () => {
+    const a = app({
+      act: async () => {
+        throw new Error("network down");
+      },
+    });
+    const { sessionId } = await start(a);
+    const r = await request(a).post(`/api/sessions/${sessionId}/turns`).send({ text: "매출이 늘었습니다" }).expect(502);
+    expect(r.body.error).toContain("다시");
+    expect(r.body.error).not.toContain("network");
+    const v = await request(a).get(`/api/sessions/${sessionId}`).expect(200);
+    expect(v.body).toMatchObject({ turn: 0, history: [expect.anything()] });
+  });
+
+  it("같은 세션에 동시에 두 번 보내면 하나는 거절한다", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const a = app({
+      act: async (input) => {
+        await gate;
+        return fakeAct(input);
+      },
+    });
+    const { sessionId } = await start(a);
+    const first = request(a).post(`/api/sessions/${sessionId}/turns`).send({ text: "매출" }).then((r) => r);
+    await new Promise((r) => setTimeout(r, 30));
+    await request(a).post(`/api/sessions/${sessionId}/turns`).send({ text: "대안" }).expect(409);
+    release();
+    expect((await first).status).toBe(200);
+  });
+
+  it("입력 검사: 빈 말, 너무 긴 말, 없는 상황·성격·목표", async () => {
+    const a = app();
+    const { sessionId } = await start(a);
+    await request(a).post(`/api/sessions/${sessionId}/turns`).send({ text: "   " }).expect(400);
+    await request(a).post(`/api/sessions/${sessionId}/turns`).send({ text: "가".repeat(501) }).expect(400);
+    await request(a).post("/api/sessions").send({ scenarioId: "nope", personality: "rulebook", goalIndex: 0 }).expect(404);
+    await request(a).post("/api/sessions").send({ scenarioId: "salary", personality: "face", goalIndex: 0 }).expect(400);
+    await request(a).post("/api/sessions").send({ scenarioId: "salary", personality: "rulebook", goalIndex: 9 }).expect(400);
+    await request(a).get("/api/sessions/unknown").expect(404);
+  });
+});

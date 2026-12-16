@@ -1,0 +1,167 @@
+// 브라우저와 서버가 함께 쓰는 공개 타입.
+// ⚠ 여기 있는 타입만 대화 중에 브라우저로 나간다. 숨은 조건(상한·양보 조건·속마음·인내심·관계 수치)은 넣지 않는다.
+
+import type { SafetyNotice } from "./safety";
+
+export type Speaker = "user" | "counterpart";
+
+export interface ChatLine {
+  speaker: Speaker;
+  text: string;
+}
+
+/** 상대 표정. 숫자 대신 이 값만 보낸다 */
+export type Mood =
+  | "neutral" // 곤란·단호
+  | "warming" // 누그러짐
+  | "yielding" // 양보
+  | "annoyed" // 짜증
+  | "agreed" // 합의
+  | "walked_out" // 대화를 끊음
+  | "broken" // 마음이 닫힘
+  | "tired"; // 시간 초과
+
+export type PublicEnd = "agreed" | "broken" | "walked_out" | "turn_limit";
+
+export interface PublicPersonality {
+  id: string;
+  label: string;
+  example: string;
+}
+
+export interface PublicScenario {
+  id: string;
+  title: string;
+  category: string;
+  userRole: string;
+  counterpartRole: string;
+  relationship: string;
+  situation: string;
+  goals: { index: number; label: string }[];
+  personalities: PublicPersonality[];
+}
+
+export interface StartSessionRequest {
+  scenarioId: string;
+  personality: string;
+  goalIndex: number;
+}
+
+export interface SessionView {
+  sessionId: string;
+  /** 몇 번째 시도인지 (되감을 때마다 1씩 늘어남) */
+  attempt: number;
+  /** 이번 시도가 몇 턴 직전으로 되감아 시작했는지 */
+  rewoundFrom: number | null;
+  scenario: PublicScenario;
+  personality: PublicPersonality;
+  goalLabel: string;
+  history: ChatLine[];
+  turn: number;
+  maxTurns: number;
+  mood: Mood;
+  ended: PublicEnd | null;
+  /** 위험 신호로 연습을 멈췄으면 안내, 아니면 null */
+  safety: SafetyNotice | null;
+}
+
+export interface TurnRequest {
+  text: string;
+}
+
+export interface TurnResponse {
+  /** 상대 대사. 안전 안내로 멈췄으면 null */
+  reply: string | null;
+  turn: number;
+  maxTurns: number;
+  mood: Mood;
+  ended: PublicEnd | null;
+  /** 위험 신호로 연습을 멈췄으면 안내, 아니면 null */
+  safety: SafetyNotice | null;
+}
+
+// ---------------------------------------------------------------- 피드백 (대화가 끝난 뒤에만 나간다)
+
+export type MomentKind =
+  | "retreat" // 스스로 물러섬
+  | "swayed" // 압박에 밀림
+  | "aggressive" // 공격적
+  | "emotional_only" // 감정 호소만
+  | "too_indirect" // 너무 돌려 말함
+  | "honorific" // 말투 어긋남
+  | "missed"; // 근거·대안을 댈 기회를 놓침
+
+export interface Moment {
+  /** 몇 번째 턴의 발언인지 (1부터). 되감기 때 이 턴 직전으로 돌아간다 */
+  turn: number;
+  kind: MomentKind;
+  kindLabel: string;
+  /** 사용자 발언에서 그대로 가져온 인용 (원문 부분 문자열임을 코드로 확인) */
+  quote: string;
+  /** 왜 밀렸는지 (엔진 기록에서 코드로 만든 설명) */
+  why: string;
+  /** 이렇게 말해 볼 수 있었다 (1~2개) */
+  alternatives: string[];
+  /** 그 순간 상대의 속마음 */
+  innerFeeling: string;
+}
+
+/** 시도 한 번의 결과 (되감기 비교용, 세션 메모리에만) */
+export interface AttemptSummary {
+  /** 1부터 */
+  attempt: number;
+  /** 몇 턴 직전으로 되감아 시작했는지 (첫 시도는 null) */
+  fromTurn: number | null;
+  outcomeLabel: string;
+  /** 합의한 결과 단계 (합의 없이 끝났으면 null) — 시도끼리 비교할 때 쓴다 */
+  outcomeLevel: number | null;
+  agreed: boolean;
+  goalMet: boolean;
+  relationship: number;
+  turns: number;
+}
+
+export interface RewindRequest {
+  turn: number;
+}
+
+export type Quadrant ="win_keep" | "win_lose" | "lose_keep" | "lose_lose";
+
+export interface FeedbackReport {
+  outcome: {
+    /** 합의한 결과 (합의 없이 끝났으면 null) */
+    agreedLabel: string | null;
+    goalLabel: string;
+    goalMet: boolean;
+    ended: PublicEnd;
+    endText: string;
+  };
+  relationship: {
+    start: number;
+    end: number;
+    /** -3 ~ +3 */
+    min: -3;
+    max: 3;
+  };
+  quadrant: Quadrant;
+  quadrantText: string;
+  /** 결과 화면 맨 위 한 줄 (지난 시도와 비교하거나, 얻어 낸 것을 먼저 말함) */
+  headline: string;
+  headlineTone: "better" | "worse" | "same" | "partial" | Quadrant;
+  reveal: {
+    /** 예: "5%" */
+    ceilingLabel: string;
+    triggers: { description: string; met: boolean }[];
+    fears: string[];
+  };
+  moments: Moment[];
+  /** 지금까지의 시도 (마지막이 이번 시도) */
+  attempts: AttemptSummary[];
+  summary: string;
+  /** 대안·속마음을 LLM 대신 기본 문구로 채웠는가 */
+  coachFallback: boolean;
+}
+
+export interface ApiErrorBody {
+  error: string;
+}

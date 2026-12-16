@@ -1,0 +1,45 @@
+{
+  "id": "noise",
+  "title": "층간소음 항의",
+  "category": "이웃",
+  "userRole": "아래층 주민",
+  "counterpartRole": "위층 이웃",
+  "relationship": "같은 아파트 이웃 1년, 엘리베이터에서 인사만 하는 사이",
+  "counterpartSpeech": "잘 모르는 이웃에게 쓰는 존댓말. 기분이 상하면 말투가 딱딱하고 방어적으로 변한다.",
+  "userSpeech": "잘 모르는 이웃에게 쓰는 존댓말",
+  "situation": "밤마다 위층에서 쿵쿵 울리는 소리 때문에 잠을 설치다가, 처음으로 위층 초인종을 누른 상황입니다.",
+  "openingLine": "네? 저희 집이요? 저희는 조용히 지내는데, 그렇게 시끄러울 리가 없는데요.",
+  "goalOptions": [
+    { "label": "매트 설치 약속 받기", "target": 3 },
+    { "label": "시간대 조심 약속 받기", "target": 2 }
+  ],
+  "outcomeLadder": ["부인·적반하장", "사과만", "시간대 조심 약속", "매트 설치 약속"],
+  "hidden": {
+    "ceiling": 3,
+    "initialOffer": 0,
+    "triggers": [
+      { "id": "specific_description", "description": "소리가 나는 구체적인 시간대와 소리의 종류를 묘사한다 (예: 밤 11시 이후 뛰는 소리)" },
+      { "id": "request_not_blame", "description": "비난 대신 부탁하는 말투로 요청한다" },
+      { "id": "ask_their_situation", "description": "위층의 사정(아이, 생활 패턴 등)을 먼저 물어본다" }
+    ],
+    "fears": ["관리사무소에 민원이 들어갈까 봐", "아이가 기죽을까 봐"],
+    "redLines": ["아이를 아예 못 뛰게 하라는 것"],
+    "initialPatience": 60,
+    "initialRelationship": 0,
+    "guardKeywords": ["민원 넣을까", "기죽을까"],
+    "ladderPhrases": {
+      "1": ["죄송합니다", "죄송해요", "미안합니다"],
+      "2": ["조심할게요", "조심하겠습니다", "신경 쓸게요"],
+      "3": ["매트", "깔게요", "깔겠습니다"]
+    }
+  },
+  "fallbackLines": {
+    "firm": "글쎄요, 저희는 잘 모르겠네요.",
+    "softening": "아, 그러셨어요? 얘기는 좀 더 들어 볼게요.",
+    "conceding": "네, 그 부분은 저희도 신경 써 볼게요.",
+    "annoyed": "아니, 그렇게 말씀하시면 좀 불쾌하네요.",
+    "closing": "알겠습니다. 이만 들어가 볼게요."
+  },
+  "counterpartProfile": { "ageBand": "40s", "gender": "unspecified", "archetype": "이웃" },
+  "personalityOptions":["avoid", "rank", "face", "lecture"]
+}

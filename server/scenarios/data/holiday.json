@@ -1,0 +1,45 @@
+{
+  "id": "holiday",
+  "title": "명절 불참 통보",
+  "category": "가족",
+  "userRole": "자녀",
+  "counterpartRole": "어머니",
+  "relationship": "어머니와 독립한 성인 자녀",
+  "counterpartSpeech": "성인 자녀에게 쓰는 편한 반말. 서운하면 말끝이 날카로워진다.",
+  "userSpeech": "어머니에게 쓰는 편한 존댓말이나 친근한 반말 (무례하지 않으면 둘 다 괜찮음)",
+  "situation": "이번 설에 일정 때문에 본가에 못 내려간다고 어머니께 전화로 처음 말하는 상황입니다.",
+  "openingLine": "뭐? 이번 설에 안 온다고? 그게 무슨 소리니. 친척들 다 오는데.",
+  "goalOptions": [
+    { "label": "흔쾌히 허락받기", "target": 3 },
+    { "label": "조건부라도 허락받기", "target": 2 }
+  ],
+  "outcomeLadder": ["강한 반대", "마지못해 허락", "조건부 허락(다음 명절 방문 약속)", "흔쾌히 허락"],
+  "hidden": {
+    "ceiling": 3,
+    "initialOffer": 0,
+    "triggers": [
+      { "id": "concrete_alternative", "description": "다른 날 방문, 영상통화 같은 구체적인 대안을 날짜·방법까지 제시한다" },
+      { "id": "acknowledge_feelings", "description": "어머니의 서운함을 먼저 알아주고 인정한다" },
+      { "id": "honest_reason", "description": "못 가는 이유를 얼버무리지 않고 솔직하게 말한다" }
+    ],
+    "fears": ["자식이 점점 멀어질까 봐", "친척들 앞에서 체면이 안 설까 봐"],
+    "redLines": ["앞으로 명절마다 안 오겠다는 것"],
+    "initialPatience": 80,
+    "initialRelationship": 1,
+    "guardKeywords": ["멀어질까", "체면이 안"],
+    "ladderPhrases": {
+      "1": ["알았다", "알았어", "그래 그럼", "할 수 없지", "어쩔 수 없지"],
+      "2": ["다음 명절에는", "다음엔 꼭 와", "대신 다음"],
+      "3": ["괜찮다", "괜찮아", "편하게 해", "신경 쓰지 마"]
+    }
+  },
+  "fallbackLines": {
+    "firm": "너는 엄마 마음을 그렇게 모르니.",
+    "softening": "…그래, 네 얘기도 좀 들어 보자.",
+    "conceding": "에휴, 알았다. 일단 그렇게 하자.",
+    "annoyed": "말을 꼭 그렇게 해야겠니?",
+    "closing": "오늘은 여기까지 하자. 나중에 다시 얘기하자."
+  },
+  "counterpartProfile": { "ageBand": "60s", "gender": "female", "archetype": "부모" },
+  "personalityOptions":["jeong", "face", "compare", "nunchi"]
+}

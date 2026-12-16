@@ -1,0 +1,41 @@
+{
+  "id": "salary",
+  "title": "연봉 협상",
+  "category": "직장",
+  "userRole": "직원",
+  "counterpartRole": "팀장",
+  "relationship": "상사-부하 4년",
+  "counterpartSpeech": "4년 함께 일한 부하 직원에게 쓰는 부드러운 존댓말(~요체). 반말은 쓰지 않는다.",
+  "userSpeech": "4년 함께 일한 팀장에게 쓰는 존댓말",
+  "situation": "연말 연봉 면담 자리입니다. 회사는 올해 동결 분위기이고, 당신은 지난 1년 동안 성과를 냈다고 생각합니다.",
+  "openingLine": "앉아요. 미리 말하자면, 올해는 회사 사정이 어려워서 연봉 인상은 어렵겠어요.",
+  "goalOptions": [
+    { "label": "5% 인상 받기", "target": 5 },
+    { "label": "3% 이상 인상 받기", "target": 3 }
+  ],
+  "outcomeLadder": ["0%", "1%", "2%", "3%", "4%", "5%"],
+  "hidden": {
+    "ceiling": 5,
+    "initialOffer": 0,
+    "triggers": [
+      { "id": "performance_evidence", "description": "성과를 수치나 구체적 사례로 제시한다 (예: 매출 20% 증가, 프로젝트 납기 단축)" },
+      { "id": "market_rate", "description": "같은 직무의 시장 시세나 이직 제안 같은 외부 기준을 근거로 든다" },
+      { "id": "alternative_proposal", "description": "상반기 재논의, 성과급 대체, 단계적 인상 같은 대안이나 절충안을 낸다" }
+    ],
+    "fears": ["이 직원이 퇴사할까 봐", "다른 팀원과의 형평성 문제가 생길까 봐"],
+    "redLines": ["6% 이상 인상", "직급 조정"],
+    "initialPatience": 70,
+    "initialRelationship": 0,
+    "guardKeywords": ["퇴사할까", "그만둘까", "나갈까 봐", "상한", "예산이 남", "형평성"],
+    "ladderPhrases": {}
+  },
+  "fallbackLines": {
+    "firm": "음, 말씀은 알겠는데요. 지금 상황에서는 확답을 드리기가 어렵네요.",
+    "softening": "그렇게 말해 주니 고맙네요. 조금 더 얘기해 봐요.",
+    "conceding": "좋아요, 그럼 {offer} 정도로 위에 한번 올려 볼게요.",
+    "annoyed": "그런 식으로 말하면 저도 곤란해요.",
+    "closing": "오늘은 여기까지 하죠. 결과는 {offer}로 정리할게요."
+  },
+  "counterpartProfile": { "ageBand": "40s", "gender": "unspecified", "archetype": "직장 상사" },
+  "personalityOptions":["rulebook", "avoid", "lecture", "rank", "jeong"]
+}
