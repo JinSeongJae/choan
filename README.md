@@ -15,7 +15,7 @@
 ![Render](https://img.shields.io/badge/deploy-Render-46E3B7?logo=render&logoColor=white)
 
 <img src="docs/images/intro.jpg" width="23%" alt="첫 화면: 말하기 어려운 대화, 실전 전에 한 번 져 보세요" />
-<img src="docs/images/chat.jpg" width="23%" alt="대화 화면: 팀장이 규정을 들어 1% 인상만 제안" />
+<img src="docs/images/chat.jpg" width="23%" alt="대화 화면: 팀장이 회사 가이드라인을 들어 1% 인상만 제안" />
 <img src="docs/images/result.jpg" width="23%" alt="결과 화면: 팀장은 사실 5%까지 가능했다는 속마음 공개" />
 <img src="docs/images/collection.jpg" width="23%" alt="속마음 도감: 상황과 성격별 카드" />
 
