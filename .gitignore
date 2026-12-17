@@ -4,3 +4,6 @@ dist/
 .env.*
 !.env.example
 *.log
+
+# 장면 그림 원본 (PNG, 큼). 앱에는 public/scenes의 줄인 그림만 넣는다
+art/scenes-raw/

@@ -1711,3 +1711,108 @@ html.snap {
     animation: none;
   }
 }
+
+/* 그려 둔 장면 (상대 + 배경). 한 표정의 그림을 겹쳐 두고 보이는 것만 바꾼다 */
+.scene {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #e9e4dc;
+}
+.scene-layer {
+  position: absolute;
+  inset: 0;
+}
+.scene-layer.in {
+  animation: scene-fade 0.35s ease-out;
+}
+.scene img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 30%;
+  visibility: hidden;
+  user-select: none;
+}
+.scene img.on {
+  visibility: visible;
+}
+@keyframes scene-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.scene-stage .scene {
+  position: absolute;
+  inset: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .scene-layer.in {
+    animation: none;
+  }
+}
+
+/* 장면 밖에서 상대 보여 주기 */
+.counterpart-scene,
+.counterpart-portrait {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+.counterpart-portrait .portrait {
+  height: 100%;
+  width: auto;
+  display: block;
+  margin: 0 auto;
+}
+.figure-card.counterpart-scene {
+  border-radius: 18px;
+  overflow: hidden;
+}
+.figure-card.counterpart-scene .scene {
+  position: absolute;
+  inset: 0;
+}
+/* 첫 화면: 장면은 가로로 넓게 */
+.hero-figure:has(.counterpart-scene),
+.mid-figure:has(.counterpart-scene) {
+  height: auto;
+  aspect-ratio: 16 / 9;
+  max-width: 520px;
+  margin-left: auto;
+  margin-right: auto;
+}
+/* 결과의 속마음: 얼굴만 동그랗게 */
+.inner-portrait.counterpart-scene {
+  width: 90px;
+  height: 90px;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.inner-portrait.counterpart-scene .scene {
+  position: absolute;
+  inset: 0;
+}
+.inner-portrait.counterpart-scene img {
+  transform: scale(2.1);
+  transform-origin: 50% 28%;
+}
+.inner-portrait.counterpart-portrait {
+  width: 90px;
+  height: auto;
+}
+.inner-portrait.counterpart-portrait .portrait {
+  width: 100%;
+  height: auto;
+}
+/* 직접 넣은 상황 미리 보기 */
+.preview-figure:has(.counterpart-scene) {
+  width: 150px;
+  height: 100px;
+}

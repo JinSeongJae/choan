@@ -1,7 +1,7 @@
 // 소리 설정(상대 목소리·배경음악)과 상대 목소리 재생.
 // 설정은 브라우저에만 저장한다. 브라우저는 사용자가 한 번 누르기 전에는 소리를 못 내므로, 재생이 막히면 조용히 넘어간다.
 
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
 export interface SoundPrefs {
   /** 상대 대사를 목소리로 읽기 */
@@ -56,6 +56,8 @@ export function useVoice(sessionId: string, enabled: boolean) {
   const audio = useRef<HTMLAudioElement | null>(null);
   const cache = useRef(new Map<number, string>());
   const wanted = useRef<number | null>(null);
+  /** 목소리가 나오는 중 (상대 입을 움직이는 데 쓴다) */
+  const [speaking, setSpeaking] = useState(false);
 
   const stop = useCallback(() => {
     wanted.current = null;
@@ -80,7 +82,12 @@ export function useVoice(sessionId: string, enabled: boolean) {
       }
       // 받는 동안 다른 대사로 넘어갔거나 소리를 껐으면 읽지 않는다
       if (wanted.current !== index) return;
-      const a = (audio.current ??= new Audio());
+      let a = audio.current;
+      if (!a) {
+        a = audio.current = new Audio();
+        a.addEventListener("playing", () => setSpeaking(true));
+        for (const ev of ["pause", "ended", "error"]) a.addEventListener(ev, () => setSpeaking(false));
+      }
       a.src = url;
       a.play().catch(() => {
         // 브라우저가 자동 재생을 막으면 넘어간다 (다시 듣기 버튼으로 들을 수 있다)
@@ -102,5 +109,5 @@ export function useVoice(sessionId: string, enabled: boolean) {
     };
   }, []);
 
-  return { play, stop };
+  return { play, stop, speaking };
 }

@@ -1,4 +1,5 @@
 import { ga } from "../../shared/josa";
+import { useEffect } from "react";
 import { useTypewriter } from "./Stage";
 
 /** 미연시식 대사창: 이름표 + 한 자씩 나오는 대사. 스크린리더에는 대사 전체를 한 번에 읽어 준다. */
@@ -8,14 +9,21 @@ export function Dialogue({
   myName,
   myLine,
   thinking,
+  onTyping,
 }: {
   name: string;
   line: string;
   myName: string;
   myLine: string | null;
   thinking: boolean;
+  /** 대사가 한 자씩 나오는 중인지 알린다 (상대 입을 움직이는 데 쓴다) */
+  onTyping?: (typing: boolean) => void;
 }) {
   const tw = useTypewriter(thinking ? "" : line);
+  const typing = !thinking && !tw.done;
+  useEffect(() => {
+    onTyping?.(typing);
+  }, [typing, onTyping]);
 
   return (
     <div className="dialogue-wrap">

@@ -1,4 +1,4 @@
-import { Portrait } from "../vn/Portrait";
+import { Counterpart } from "../vn/Counterpart";
 import { useEffect, useRef, useState } from "react";
 import type { AttemptSummary, FeedbackReport, Moment, SessionView } from "../../shared/types";
 import { api } from "../api";
@@ -297,7 +297,7 @@ export function Result({
           {cp}의 속마음
         </h3>
         <div className="inner-scene">
-          <Portrait profile={session.scenario.profile} expression="inner" className="inner-portrait" />
+          <Counterpart profile={session.scenario.profile} expression="inner" still className="inner-portrait" />
           <ul className="thoughts">
             {reveal.fears.map((f, i) => (
               <li key={i} style={{ animationDelay: `${i * 0.4}s` }}>

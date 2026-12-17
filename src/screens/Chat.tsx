@@ -46,6 +46,8 @@ export function Chat({
   const sound = useSoundPrefs();
   const voiceOn = initial.voice && sound.voice;
   const voice = useVoice(initial.sessionId, voiceOn);
+  /** 대사가 한 자씩 나오는 중 (목소리를 꺼도 그동안은 입이 움직인다) */
+  const [typing, setTyping] = useState(false);
   const lastCounterpartIndex = history.map((l) => l.speaker).lastIndexOf("counterpart");
   // 처음 들어왔을 때(첫 대사, 되감기 직후) 마지막 상대 대사를 읽는다
   useEffect(() => {
@@ -206,13 +208,19 @@ export function Chat({
 
       {vn && (
         <div className="scene">
-          <Stage category={scenario.category} profile={scenario.profile} expression={mood} />
+          <Stage
+            category={scenario.category}
+            profile={scenario.profile}
+            expression={mood}
+            talking={!sending && (voice.speaking || typing)}
+          />
           <Dialogue
             name={scenario.counterpartRole}
             line={lastCounterpart}
             myName="나"
             myLine={lastUser}
             thinking={sending}
+            onTyping={setTyping}
           />
         </div>
       )}

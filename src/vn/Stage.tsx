@@ -1,3 +1,5 @@
+import { Scene } from "./Scene";
+import { pickScene } from "./scenePick";
 import { useEffect, useState } from "react";
 import type { CounterpartProfile } from "../../shared/types";
 import { Portrait, type Expression } from "./Portrait";
@@ -71,12 +73,25 @@ export function Stage({
   category,
   profile,
   expression,
+  talking = false,
 }: {
   category: string;
   profile: CounterpartProfile | null;
   expression: Expression;
+  /** 상대가 말하는 중 (입을 움직인다) */
+  talking?: boolean;
 }) {
   const character = useCharacterSource(profile);
+  const sceneId = pickScene(profile);
+  const [sceneFailed, setSceneFailed] = useState(false);
+  // VRM 모델이 있으면 그것, 없으면 그려 둔 장면, 장면을 못 불러오면 일러스트
+  if (!character && sceneId && !sceneFailed) {
+    return (
+      <div className="stage scene-stage">
+        <Scene id={sceneId} expression={expression} talking={talking} onError={() => setSceneFailed(true)} />
+      </div>
+    );
+  }
   return (
     <div className="stage">
       <Backdrop category={category} />

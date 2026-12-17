@@ -71,7 +71,7 @@
 
 | 영역 | 사용 |
 |---|---|
-| 화면 | React 19, TypeScript, Vite, SVG 일러스트 캐릭터 (VRM 모델을 넣으면 three.js), Web Audio (배경음악) |
+| 화면 | React 19, TypeScript, Vite, 웹툰풍 장면 그림 (Gemini 이미지 생성, 그림 갈아 끼우기로 눈 깜빡임·입 움직임), Web Audio (배경음악) |
 | 서버 | Node.js, Express 5, TypeScript (`tsx`로 실행) |
 | AI | Google Gemini (`@google/genai`), `LLM_PROVIDER=anthropic`이면 Claude |
 | 음성 | Google Cloud Text-to-Speech (Chirp 3: HD) |

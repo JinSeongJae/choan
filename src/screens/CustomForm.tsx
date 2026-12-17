@@ -2,8 +2,7 @@ import { useState } from "react";
 import type { CustomScenarioRequest, PublicScenario } from "../../shared/types";
 import type { SafetyNotice } from "../../shared/safety";
 import { api } from "../api";
-import { Portrait } from "../vn/Portrait";
-import { Avatar3D, useCharacterSource } from "../vn/Character";
+import { Counterpart } from "../vn/Counterpart";
 import { SafetyPanel } from "./SafetyPanel";
 
 const FIELDS: {
@@ -161,20 +160,13 @@ export function CustomForm({
 }
 
 function Preview({ scenario: s, opening }: { scenario: PublicScenario; opening: string | null }) {
-  const character = useCharacterSource(s.profile);
   return (
     <>
       <p className="eyebrow">AI가 만든 연습 상황</p>
       <h3>{s.title}</h3>
       <div className="preview-scene">
         <div className="preview-figure">
-          {character ? (
-            <Avatar3D source={character} profile={s.profile} expression="neutral" />
-          ) : (
-            <div className="stage-figure">
-              <Portrait profile={s.profile} expression="neutral" />
-            </div>
-          )}
+          <Counterpart profile={s.profile} expression="neutral" className="figure-card" />
         </div>
         {opening && (
           <p className="bubble">

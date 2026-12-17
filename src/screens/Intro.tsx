@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { CounterpartProfile } from "../../shared/types";
-import { Portrait, type Expression } from "../vn/Portrait";
-import { Avatar3D, useCharacterSource } from "../vn/Character";
+import type { Expression } from "../vn/Portrait";
+import { Counterpart } from "../vn/Counterpart";
 
 const BOSS: CounterpartProfile = { ageBand: "40s", gender: "male", archetype: "직장 상사" };
 
@@ -41,16 +41,9 @@ function useVisible(ref: React.RefObject<HTMLElement | null>, threshold = 0.2) {
 }
 
 function Figure({ expression, className }: { expression: Expression; className?: string }) {
-  const character = useCharacterSource(BOSS);
   return (
     <div className={`figure ${className ?? ""}`}>
-      {character ? (
-        <Avatar3D source={character} profile={BOSS} expression={expression} />
-      ) : (
-        <div className="stage-figure">
-          <Portrait profile={BOSS} expression={expression} />
-        </div>
-      )}
+      <Counterpart profile={BOSS} expression={expression} className="figure-card" />
     </div>
   );
 }
