@@ -18,6 +18,9 @@ services:
       # 키는 Render 대시보드에서 직접 넣는다 (저장소에는 절대 넣지 않음)
       - key: GEMINI_API_KEY
         sync: false
+      # 상대 목소리 (Google Cloud TTS). 비워 두면 음성 기능이 꺼진다
+      - key: GOOGLE_TTS_API_KEY
+        sync: false
       # IP별 횟수 제한 켜기 (배포에서는 NODE_ENV=production이라 기본으로 켜지지만 분명히 둔다)
       - key: RATE_LIMIT
         value: "1"

@@ -17,10 +17,13 @@ export interface TokenCount {
 
 export interface Usage extends TokenCount {
   byPurpose: Partial<Record<Purpose, TokenCount>>;
+  /** 음성으로 바꾼 글자 수 (Google Cloud TTS는 글자 수로 요금을 받는다) */
+  ttsChars: number;
+  ttsCalls: number;
 }
 
 export function emptyUsage(): Usage {
-  return { calls: 0, inputTokens: 0, outputTokens: 0, thinkingTokens: 0, byPurpose: {} };
+  return { calls: 0, inputTokens: 0, outputTokens: 0, thinkingTokens: 0, byPurpose: {}, ttsChars: 0, ttsCalls: 0 };
 }
 
 const store = new AsyncLocalStorage<Usage>();
@@ -74,5 +77,6 @@ export function describeUsage(u: Usage): string {
   const parts = (Object.entries(u.byPurpose) as [Purpose, TokenCount][]).map(
     ([k, c]) => `${k} ${c.calls}번 입력 ${c.inputTokens} 출력 ${c.outputTokens}`,
   );
-  return `호출 ${u.calls}번, 입력 ${u.inputTokens} · 출력 ${u.outputTokens}(생각 ${u.thinkingTokens}) 토큰, 약 $${costUsd(u).toFixed(4)} [${parts.join(" / ")}]`;
+  const tts = u.ttsCalls ? `, 음성 ${u.ttsCalls}번 ${u.ttsChars}자` : "";
+  return `호출 ${u.calls}번, 입력 ${u.inputTokens} · 출력 ${u.outputTokens}(생각 ${u.thinkingTokens}) 토큰, 약 $${costUsd(u).toFixed(4)} [${parts.join(" / ")}]${tts}`;
 }

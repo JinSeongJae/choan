@@ -47,6 +47,8 @@ export interface Session {
   feedback?: Promise<FeedbackReport>;
   /** 이 세션(되감기 포함)에서 쓴 AI 토큰 (비용 측정용, 대화 내용은 없음) */
   usage: Usage;
+  /** 최근 만든 상대 대사 음성 몇 개 (다시 듣기용) */
+  speech: Map<string, Buffer>;
   /** 턴 처리 중이면 true (같은 세션에 동시 요청 막기) */
   busy: boolean;
   createdAt: number;
@@ -61,7 +63,7 @@ export class SessionStore {
   create(
     data: Omit<
       Session,
-      "id" | "busy" | "createdAt" | "log" | "attempt" | "rewoundFrom" | "pastAttempts" | "safetyStop" | "usage"
+      "id" | "busy" | "createdAt" | "log" | "attempt" | "rewoundFrom" | "pastAttempts" | "safetyStop" | "usage" | "speech"
     >,
   ): Session {
     this.sweep();
@@ -76,6 +78,7 @@ export class SessionStore {
       pastAttempts: [],
       safetyStop: null,
       usage: emptyUsage(),
+      speech: new Map(),
     };
     this.sessions.set(s.id, s);
     return s;

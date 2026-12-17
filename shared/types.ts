@@ -99,6 +99,8 @@ export interface SessionView {
   ended: PublicEnd | null;
   /** 위험 신호로 연습을 멈췄으면 안내, 아니면 null */
   safety: SafetyNotice | null;
+  /** 상대 대사를 음성으로 들을 수 있는가 (서버에 음성 키가 있을 때) */
+  voice: boolean;
 }
 
 export interface TurnRequest {

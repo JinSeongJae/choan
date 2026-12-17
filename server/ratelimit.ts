@@ -15,7 +15,7 @@ export interface RateLimitOptions {
   dailyAiCalls: number;
 }
 
-export type LimitKind = "session" | "turn" | "custom" | "feedback" | "rewind";
+export type LimitKind = "session" | "turn" | "custom" | "feedback" | "rewind" | "speech";
 
 /** AI를 부르는 요청 */
 const AI_KINDS: LimitKind[] = ["turn", "custom", "feedback"];
@@ -23,7 +23,8 @@ const AI_KINDS: LimitKind[] = ["turn", "custom", "feedback"];
 export const DEFAULT_LIMITS: RateLimitOptions = {
   enabled: false,
   windowMs: 10 * 60 * 1000,
-  perIp: { session: 30, turn: 60, custom: 8, feedback: 20, rewind: 30 },
+  // speech: 상대 대사 음성 (대사마다 1번, 다시 듣기 포함). AI 호출 상한과는 따로 센다
+  perIp: { session: 30, turn: 60, custom: 8, feedback: 20, rewind: 30, speech: 150 },
   dailyAiCalls: 3000,
 };
 

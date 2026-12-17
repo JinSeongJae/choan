@@ -64,7 +64,7 @@ export function moodOf(state: EngineState, stance: Stance | null): Mood {
   }
 }
 
-export function sessionView(s: Session): SessionView {
+export function sessionView(s: Session, voice = false): SessionView {
   const last = s.log.at(-1);
   return {
     sessionId: s.id,
@@ -81,5 +81,6 @@ export function sessionView(s: Session): SessionView {
     mood: moodOf(s.state, last?.directive.stance ?? null),
     ended: s.state.ended,
     safety: s.safetyStop ? safetyNotice(s.safetyStop) : null,
+    voice,
   };
 }

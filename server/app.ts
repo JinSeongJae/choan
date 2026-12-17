@@ -8,7 +8,7 @@ import { loadScenarios } from "./scenarios/loader";
 import { applyStageRules, scenarioForGoal, stageRulesFor } from "./scenarios/stage";
 import { judgeUtterance, type JudgeInput, type JudgeOutput } from "./llm/judge";
 import { act, type ActInput, type ActOutput } from "./llm/actor";
-import { SessionStore } from "./session/store";
+import { SessionStore, type Session } from "./session/store";
 import { rewind, RewindError } from "./session/rewind";
 import { detectRiskKeywords } from "./safety/detect";
 import { safetyNotice, type SafetyCategory } from "../shared/safety";
@@ -20,6 +20,8 @@ import { eul, eun } from "../shared/josa";
 import { detectPersonalInfo } from "./custom/privacy";
 import { RateLimiter, limitsFromEnv } from "./ratelimit";
 import { describeUsage, withUsage } from "./llm/usage";
+import { googleSynthesize, ttsEnabled, type Synthesizer } from "./tts/google";
+import { speakingRate, voiceFor } from "./tts/voice";
 
 export interface AppDeps {
   judge: (input: JudgeInput) => Promise<JudgeOutput>;
@@ -29,6 +31,8 @@ export interface AppDeps {
   generateScenario: ScenarioGenerator;
   customScenarios: CustomScenarioStore;
   limiter: RateLimiter;
+  /** 상대 대사 음성 합성 (없으면 음성 기능을 끈다) */
+  synthesize: Synthesizer | null;
 }
 
 export const MAX_UTTERANCE = 500;
@@ -77,8 +81,10 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     generateScenario: llmGenerateScenario,
     customScenarios: new CustomScenarioStore(),
     limiter: new RateLimiter(limitsFromEnv()),
+    synthesize: ttsEnabled() ? googleSynthesize : null,
     ...partial,
   };
+  const view = (s: Session) => sessionView(s, deps.synthesize !== null);
   const scenarios = loadScenarios();
   const app = express();
   // Render 같은 곳에서는 프록시 뒤에 있으므로, 사용자 IP는 X-Forwarded-For의 첫 프록시 값으로 본다
@@ -186,13 +192,13 @@ export function createApp(partial: Partial<AppDeps> = {}) {
       state: initState(staged, goal.target),
       history: [{ speaker: "counterpart", text: staged.openingLine }],
     });
-    res.status(201).json(sessionView(session));
+    res.status(201).json(view(session));
   });
 
   app.get("/api/sessions/:id", (req, res) => {
     const s = deps.store.get(req.params.id);
     if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
-    res.json(sessionView(s));
+    res.json(view(s));
   });
 
   app.post("/api/sessions/:id/turns", limit("turn"), async (req, res) => {
@@ -320,7 +326,40 @@ export function createApp(partial: Partial<AppDeps> = {}) {
       if (e instanceof RewindError) throw new HttpError(409, e.message);
       throw e;
     }
-    res.json(sessionView(s));
+    res.json(view(s));
+  });
+
+  // 상대 대사를 음성으로. 이 대화에 실제로 나온 상대 대사(번호로 지정)만 읽는다: 아무 문장이나 읽히는 데 키가 쓰이지 않게.
+  app.get("/api/sessions/:id/speech/:index", limit("speech"), async (req, res) => {
+    if (!deps.synthesize) throw new HttpError(404, "음성 기능이 꺼져 있습니다");
+    const s = deps.store.get(req.params.id);
+    if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
+    const index = Number(req.params.index);
+    const line = Number.isInteger(index) ? s.history[index] : undefined;
+    if (!line || line.speaker !== "counterpart") throw new HttpError(404, "없는 대사입니다");
+
+    // 0번은 첫 대사, 2k번은 k턴의 대답 → 그 턴의 태도로 말 속도를 정한다
+    const stance = index === 0 ? null : (s.log.find((l) => l.turn === index / 2)?.directive.stance ?? null);
+    const voice = voiceFor(s.scenario.counterpartProfile, s.personality);
+    const rate = speakingRate(stance);
+    const key = `${voice}|${rate}|${line.text}`;
+    let audio = s.speech.get(key);
+    if (!audio) {
+      try {
+        audio = await deps.synthesize({ text: line.text, voice, speakingRate: rate });
+      } catch (e) {
+        console.error("[tts] 실패:", e instanceof Error ? e.message : e);
+        throw new HttpError(502, "목소리를 만들지 못했어요");
+      }
+      s.usage.ttsCalls += 1;
+      s.usage.ttsChars += line.text.length;
+      // 다시 듣기용으로 최근 몇 개만 기억한다 (메모리 절약)
+      s.speech.set(key, audio);
+      while (s.speech.size > 3) s.speech.delete(s.speech.keys().next().value!);
+    }
+    res.set("Content-Type", "audio/mpeg");
+    res.set("Cache-Control", "private, max-age=3600");
+    res.send(audio);
   });
 
   app.use("/api", (_req, _res, next) => next(new HttpError(404, "없는 주소입니다")));

@@ -8,6 +8,7 @@ import { useSpeechInput } from "../speech";
 import { Stage } from "../vn/Stage";
 import { Dialogue } from "../vn/Dialogue";
 import { ga } from "../../shared/josa";
+import { setSoundPrefs, useSoundPrefs, useVoice } from "../sound";
 
 const MAX_LEN = 500;
 
@@ -40,6 +41,17 @@ export function Chat({
 
   const { scenario, personality } = initial;
   const remaining = Math.max(0, maxTurns - turn);
+
+  // 상대 목소리: 서버에 음성 키가 있고 사용자가 켜 두었을 때만
+  const sound = useSoundPrefs();
+  const voiceOn = initial.voice && sound.voice;
+  const voice = useVoice(initial.sessionId, voiceOn);
+  const lastCounterpartIndex = history.map((l) => l.speaker).lastIndexOf("counterpart");
+  // 처음 들어왔을 때(첫 대사, 되감기 직후) 마지막 상대 대사를 읽는다
+  useEffect(() => {
+    if (lastCounterpartIndex >= 0) void voice.play(lastCounterpartIndex);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voice.play]);
 
   useEffect(() => {
     if (!vn || logOpen) endRef.current?.scrollIntoView({ block: "end", behavior: "smooth" });
@@ -79,6 +91,7 @@ export function Chat({
     const text = draft.trim();
     if (!text || sending || ended || safety) return;
     if (speech.listening) speech.stop();
+    voice.stop();
     setSending(true);
     setError(null);
     setHistory((h) => [...h, { speaker: "user", text }]);
@@ -91,6 +104,8 @@ export function Chat({
       }
       const reply = r.reply ?? "";
       setHistory((h) => [...h, { speaker: "counterpart", text: reply }]);
+      // k턴의 대답은 대화 기록의 2k번째 (0번은 첫 대사)
+      void voice.play(r.turn * 2);
       setTurn(r.turn);
       setMaxTurns(r.maxTurns);
       setMood(r.mood);
@@ -134,11 +149,26 @@ export function Chat({
             </span>
           </span>
         )}
+        {initial.voice && (
+          <button
+            type="button"
+            className={`icon-button plain sound-toggle${voiceOn ? " on" : ""}`}
+            aria-pressed={voiceOn}
+            aria-label={voiceOn ? "상대 목소리 끄기" : "상대 목소리 켜기"}
+            title={voiceOn ? "상대 목소리 끄기" : "상대 목소리 켜기"}
+            onClick={() => setSoundPrefs({ voice: !sound.voice })}
+          >
+            <span aria-hidden="true">{voiceOn ? "🔊" : "🔇"}</span>
+          </button>
+        )}
         <span className="turn-chip" aria-label={`${turn}번째 턴, ${remaining}턴 남음`}>
           남은 {remaining}턴
         </span>
         <Menu
           items={[
+            ...(voiceOn && lastCounterpartIndex >= 0
+              ? [{ label: "마지막 말 다시 듣기", run: () => void voice.play(lastCounterpartIndex) }]
+              : []),
             ...(vn
               ? [{ label: logOpen ? "대화 기록 닫기" : "대화 기록 보기", run: () => setLogOpen((o) => !o) }]
               : []),
