@@ -11,7 +11,7 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Gemini](https://img.shields.io/badge/AI-Gemini-8E75B2?logo=googlegemini&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-205%20passed-2ea44f)
+![Tests](https://img.shields.io/badge/tests-248%20passed-2ea44f)
 ![Render](https://img.shields.io/badge/deploy-Render-46E3B7?logo=render&logoColor=white)
 
 <img src="docs/images/intro.jpg" width="23%" alt="첫 화면: 말하기 어려운 대화, 실전 전에 한 번 져 보세요" />
@@ -39,11 +39,11 @@
 | 🔓 | **속마음 공개** | 끝나면 상대의 걱정, 실제 양보 한도, 내가 건드린 조건을 보여 줘요 |
 | ⏪ | **되감기·비교** | 밀린 순간으로 돌아가 다시 하고, 시도끼리 결과를 비교해요 |
 | ✍️ | **내 상황 직접 넣기** | 내 고민을 몇 줄 적으면 AI가 연습 상황을 만들어 줘요 |
-| 🪜 | **도전 단계** | 연봉 협상 5% → 7% → 10%. 단계마다 상대가 더 까다로워지고 새 속사정이 생겨요 |
+| 🪜 | **도전 단계** | 상황마다 3단계 (예: 연봉 5% → 7% → 10%). 단계마다 상대가 더 까다로워지고 새 속사정이 생겨요 |
 | 📖 | **속마음 도감** | 상황 × 성격마다 카드 한 장. 알게 된 속마음과 조건이 쌓여요 |
 | 🔊 | **상대 목소리** | 캐릭터마다 다른 목소리. 짜증 나면 빨라지고, 양보할 땐 느려져요 |
 | 🎵 | **배경음악·효과음** | 음원 파일 없이 브라우저에서 만든 잔잔한 음악과 해금 효과음 |
-| 👤 | **구글 로그인** | 단계와 도감을 계정에 저장해서 기기를 바꿔도 이어서 해요 (준비 중) |
+| 👤 | **구글 로그인** | 단계와 도감을 계정에 저장해서 기기를 바꿔도 이어서 해요 |
 | 🛟 | **안전 장치** | 위험 신호가 보이면 연습을 멈추고 상담 번호(112, 109 등)를 안내해요 |
 
 <details>
@@ -76,7 +76,7 @@
 | AI | Google Gemini (`@google/genai`), `LLM_PROVIDER=anthropic`이면 Claude |
 | 음성 | Google Cloud Text-to-Speech (Chirp 3: HD) |
 | 로그인·기록 | Firebase Authentication (구글), Cloud Firestore |
-| 검증 | zod, vitest (테스트 205개) |
+| 검증 | zod, vitest (테스트 248개) |
 | 배포 | Render (싱가포르), `main`에 푸시하면 자동 배포 |
 
 ## 내 컴퓨터에서 실행
@@ -97,7 +97,7 @@ npm run dev              # http://localhost:5173
 
 - `.env`는 `.gitignore`에 있어서 저장소에 올라가지 않아요.
 - `npm test` 테스트, `npm run typecheck` 타입 검사
-- `npx tsx scripts/play-stage.ts --stage 2 --mode full --games 3`: 도전 단계를 실제 AI로 몇 판 해 보고, 깰 수 있는지와 한 판당 AI 비용을 재요.
+- `npx tsx scripts/play-stage.ts --scenario holiday --stage 2 --mode full --games 3`: 도전 단계를 실제 AI로 몇 판 해 보고, 깰 수 있는지와 한 판당 AI 비용을 재요.
 - `npx tsx scripts/check-tts.ts 폴더`: 캐릭터별 목소리 샘플을 만들어요.
 
 ## Render에 배포

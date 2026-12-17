@@ -144,6 +144,19 @@ describe("규칙 엔진 - 세부 규칙", () => {
     expect(last.events.anchorDropped).toBe(false);
   });
 
+  it("고맙다고 하면서 더 높은 결과를 요구하면 받아들인 것이 아니다 (판정이 acceptedOffer를 잘못 줘도)", () => {
+    const results = runTurns(
+      start(),
+      [j({ triggersMet: ["performance_evidence"], evidence: true }), j({ acceptedOffer: true, requestedLevel: 5 })],
+      salary,
+      rules,
+    );
+    const last = results.at(-1)!;
+    expect(last.events.accepted).toBe(false);
+    expect(last.state.ended).toBeNull();
+    expect(last.state.userAnchor).toBe(5);
+  });
+
   it("양보는 숨은 상한을 넘지 않는다", () => {
     const capped = { ...salary, hidden: { ...salary.hidden, ceiling: 2 } };
     const r = step(

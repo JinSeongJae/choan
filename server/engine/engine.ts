@@ -172,7 +172,9 @@ export function step(
   const offerDelta = s.offerLevel - before;
 
   // 5) 제안 수락: 지금 나온 조건으로 매듭짓는다 (요구를 현재 제안 수준으로 맞춤)
-  const accepted = judgment.acceptedOffer && s.offerLevel < s.userAnchor;
+  // 같은 발언에서 더 높은 결과를 요구했다면 감사 인사가 섞여 있어도 받아들인 것이 아니다
+  const askedMore = judgment.requestedLevel !== null && judgment.requestedLevel > s.offerLevel;
+  const accepted = judgment.acceptedOffer && !askedMore && s.offerLevel < s.userAnchor;
   if (accepted) s.userAnchor = s.offerLevel;
 
   // 6) 종료 판정 (순서가 결과를 정하므로 고정)

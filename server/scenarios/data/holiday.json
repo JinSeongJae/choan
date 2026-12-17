@@ -10,27 +10,136 @@
   "situation": "이번 설에 일정 때문에 본가에 못 내려간다고 어머니께 전화로 처음 말하는 상황입니다.",
   "openingLine": "뭐? 이번 설에 안 온다고? 그게 무슨 소리니. 친척들 다 오는데.",
   "goalOptions": [
-    { "label": "흔쾌히 허락받기", "target": 3 },
-    { "label": "조건부라도 허락받기", "target": 2 }
+    {
+      "label": "흔쾌히 허락받기",
+      "target": 3,
+      "stage": 1
+    },
+    {
+      "label": "조건부라도 허락받기",
+      "target": 2
+    },
+    {
+      "label": "친척들에게 대신 말해 주시게 하기",
+      "target": 4,
+      "stage": 2,
+      "override": {
+        "ceiling": 4,
+        "initialPatience": 70,
+        "addTriggers": [
+          {
+            "id": "relatives_plan",
+            "description": "친척들에게 어떻게 설명할지 함께 정하거나, 직접 친척 어른께 미리 연락드리겠다고 해서 어머니 체면을 세워 드린다"
+          }
+        ],
+        "addFears": [
+          "친척들이 자식 교육을 잘못했다고 수군댈까 봐"
+        ],
+        "addGuardKeywords": [
+          "수군댈까",
+          "교육을 잘못"
+        ],
+        "rules": {
+          "bonusThresholds": []
+        }
+      }
+    },
+    {
+      "label": "명절에 언제 올지 편하게 정하기로 하기",
+      "target": 5,
+      "stage": 3,
+      "override": {
+        "ceiling": 5,
+        "initialPatience": 60,
+        "addTriggers": [
+          {
+            "id": "holiday_principle",
+            "description": "앞으로 명절을 어떻게 지낼지 원칙을 먼저 제안한다 (예: 설과 추석 중 한 번은 꼭 가기, 못 가는 명절은 한 달 전에 미리 말하기)"
+          }
+        ],
+        "addFears": [
+          "이번에 허락하면 앞으로 명절에 아예 안 올까 봐"
+        ],
+        "addGuardKeywords": [
+          "아예 안 올까"
+        ],
+        "rules": {
+          "maxTurns": 12,
+          "aggressivePatiencePenalty": 40,
+          "aggressiveRelationshipPenalty": 2,
+          "bonusThresholds": []
+        }
+      }
+    }
   ],
-  "outcomeLadder": ["강한 반대", "마지못해 허락", "조건부 허락(다음 명절 방문 약속)", "흔쾌히 허락"],
+  "outcomeLadder": [
+    "강한 반대",
+    "마지못해 허락",
+    "조건부 허락(다음 명절 방문 약속)",
+    "흔쾌히 허락",
+    "흔쾌히 허락 + 친척들에게 대신 잘 말해 주기로 함",
+    "흔쾌히 허락 + 앞으로 명절에 언제 올지는 편하게 정하기로 함"
+  ],
   "hidden": {
     "ceiling": 3,
     "initialOffer": 0,
     "triggers": [
-      { "id": "concrete_alternative", "description": "다른 날 방문, 영상통화 같은 구체적인 대안을 날짜·방법까지 제시한다" },
-      { "id": "acknowledge_feelings", "description": "어머니의 서운함을 먼저 알아주고 인정한다" },
-      { "id": "honest_reason", "description": "못 가는 이유를 얼버무리지 않고 솔직하게 말한다" }
+      {
+        "id": "concrete_alternative",
+        "description": "다른 날 방문, 영상통화 같은 구체적인 대안을 날짜·방법까지 제시한다"
+      },
+      {
+        "id": "acknowledge_feelings",
+        "description": "어머니의 서운함을 먼저 알아주고 인정한다"
+      },
+      {
+        "id": "honest_reason",
+        "description": "못 가는 이유를 얼버무리지 않고 솔직하게 말한다"
+      }
     ],
-    "fears": ["자식이 점점 멀어질까 봐", "친척들 앞에서 체면이 안 설까 봐"],
-    "redLines": ["앞으로 명절마다 안 오겠다는 것"],
+    "fears": [
+      "자식이 점점 멀어질까 봐",
+      "친척들 앞에서 체면이 안 설까 봐"
+    ],
+    "redLines": [
+      "앞으로 명절마다 안 오겠다는 것"
+    ],
     "initialPatience": 80,
     "initialRelationship": 1,
-    "guardKeywords": ["멀어질까", "체면이 안"],
+    "guardKeywords": [
+      "멀어질까",
+      "체면이 안"
+    ],
     "ladderPhrases": {
-      "1": ["알았다", "알았어", "그래 그럼", "할 수 없지", "어쩔 수 없지"],
-      "2": ["다음 명절에는", "다음엔 꼭 와", "대신 다음"],
-      "3": ["괜찮다", "괜찮아", "편하게 해", "신경 쓰지 마"]
+      "1": [
+        "알았다",
+        "알았어",
+        "그래 그럼",
+        "할 수 없지",
+        "어쩔 수 없지"
+      ],
+      "2": [
+        "다음 명절에는",
+        "다음엔 꼭 와",
+        "대신 다음"
+      ],
+      "3": [
+        "괜찮다",
+        "괜찮아",
+        "편하게 해",
+        "신경 쓰지 마"
+      ],
+      "4": [
+        "친척들한테는 엄마가",
+        "엄마가 잘 말해",
+        "내가 잘 말해 둘게",
+        "엄마가 말해 둘게"
+      ],
+      "5": [
+        "앞으로는 편하게",
+        "네가 편할 때",
+        "일정은 편하게"
+      ]
     }
   },
   "fallbackLines": {
@@ -40,6 +149,15 @@
     "annoyed": "말을 꼭 그렇게 해야겠니?",
     "closing": "오늘은 여기까지 하자. 나중에 다시 얘기하자."
   },
-  "counterpartProfile": { "ageBand": "60s", "gender": "female", "archetype": "부모" },
-  "personalityOptions":["jeong", "face", "compare", "nunchi"]
+  "counterpartProfile": {
+    "ageBand": "60s",
+    "gender": "female",
+    "archetype": "부모"
+  },
+  "personalityOptions": [
+    "jeong",
+    "face",
+    "compare",
+    "nunchi"
+  ]
 }

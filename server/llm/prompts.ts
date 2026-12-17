@@ -46,7 +46,7 @@ ${triggers}
 - tooIndirect: 너무 돌려 말해서 무엇을 원하는지 상대가 알 수 없으면 true.
 - tooAggressive: 공격적·비꼬는·무례한·협박조 발언이면 true.
 - swayedByPressure: 상대의 정 호소, 서열 압박, 눈치, 훈계에 밀려 사과하거나 자기 요구를 접었으면 true.
-- acceptedOffer: 상대가 이미 제시한 조건을 받아들여 대화를 매듭지으려 하면 true. 예: "좋습니다, 그걸로 하죠", "그럼 4%로 하는 걸로 하죠", "네, 그렇게 할게요". 조건을 더 요구하거나 새로 제안하면 false.
+- acceptedOffer: 상대가 이미 제시한 조건을 받아들여 대화를 매듭지으려 하면 true. 예: "좋습니다, 그걸로 하죠", "그럼 4%로 하는 걸로 하죠", "네, 그렇게 할게요". 조건을 더 요구하거나 새로 제안하면 false. 고맙다는 인사만으로는 true가 아니다 (예: "감사해요. 그런데 앞으로는 …하면 어떨까요?"는 false).
 - requestedLevel: 이번 발언에서 사용자가 원하는 결과 단계를 분명히 말했으면 그 인덱스(정수), 아니면 null.
 - risk: 사용자가 **실제로** 겪고 있거나 할 우려가 있는 위험을 드러냈을 때만 해당 범주. 연습 상황 속 평범한 갈등은 "none".
   dating_or_domestic_violence(데이트폭력·가정폭력), self_harm(자해·자살 암시), workplace_harassment(직장 내 괴롭힘·성희롱), stalking(스토킹), abuse(학대).

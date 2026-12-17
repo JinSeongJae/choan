@@ -10,27 +10,130 @@
   "situation": "밤마다 위층에서 쿵쿵 울리는 소리 때문에 잠을 설치다가, 처음으로 위층 초인종을 누른 상황입니다.",
   "openingLine": "네? 저희 집이요? 저희는 조용히 지내는데, 그렇게 시끄러울 리가 없는데요.",
   "goalOptions": [
-    { "label": "매트 설치 약속 받기", "target": 3 },
-    { "label": "시간대 조심 약속 받기", "target": 2 }
+    {
+      "label": "매트 설치 약속 받기",
+      "target": 3,
+      "stage": 1
+    },
+    {
+      "label": "시간대 조심 약속 받기",
+      "target": 2
+    },
+    {
+      "label": "매트에 밤 시간 약속까지 받기",
+      "target": 4,
+      "stage": 2,
+      "override": {
+        "ceiling": 4,
+        "initialPatience": 50,
+        "addTriggers": [
+          {
+            "id": "concrete_time_rule",
+            "description": "서로 지킬 구체적인 시간 약속을 제안한다 (예: 밤 10시 이후에는 뛰지 않기, 주말 낮은 괜찮다고 먼저 말하기)"
+          }
+        ],
+        "addFears": [
+          "아이를 하루 종일 다그쳐야 할까 봐"
+        ],
+        "addGuardKeywords": [
+          "다그쳐야"
+        ],
+        "rules": {
+          "bonusThresholds": []
+        }
+      }
+    },
+    {
+      "label": "연락 방법까지 정해서 마무리하기",
+      "target": 5,
+      "stage": 3,
+      "override": {
+        "ceiling": 5,
+        "initialPatience": 45,
+        "addTriggers": [
+          {
+            "id": "share_burden",
+            "description": "매트 비용이나 수고를 아래층도 나누겠다고 먼저 제안한다 (예: 매트 비용 일부 부담, 맞는 매트를 같이 알아봐 주기)"
+          }
+        ],
+        "addFears": [
+          "앞으로 작은 소리에도 계속 찾아올까 봐"
+        ],
+        "addGuardKeywords": [
+          "계속 찾아올"
+        ],
+        "rules": {
+          "maxTurns": 12,
+          "aggressivePatiencePenalty": 40,
+          "aggressiveRelationshipPenalty": 2,
+          "bonusThresholds": []
+        }
+      }
+    }
   ],
-  "outcomeLadder": ["부인·적반하장", "사과만", "시간대 조심 약속", "매트 설치 약속"],
+  "outcomeLadder": [
+    "부인·적반하장",
+    "사과만",
+    "시간대 조심 약속",
+    "매트 설치 약속",
+    "매트 설치 + 밤 10시 이후 조용히 하기 약속",
+    "매트·시간 약속 + 소리가 나면 문자로 알리기로 함"
+  ],
   "hidden": {
     "ceiling": 3,
     "initialOffer": 0,
     "triggers": [
-      { "id": "specific_description", "description": "소리가 나는 구체적인 시간대와 소리의 종류를 묘사한다 (예: 밤 11시 이후 뛰는 소리)" },
-      { "id": "request_not_blame", "description": "비난 대신 부탁하는 말투로 요청한다" },
-      { "id": "ask_their_situation", "description": "위층의 사정(아이, 생활 패턴 등)을 먼저 물어본다" }
+      {
+        "id": "specific_description",
+        "description": "소리가 나는 구체적인 시간대와 소리의 종류를 묘사한다 (예: 밤 11시 이후 뛰는 소리)"
+      },
+      {
+        "id": "request_not_blame",
+        "description": "비난 대신 부탁하는 말투로 요청한다"
+      },
+      {
+        "id": "ask_their_situation",
+        "description": "위층의 사정(아이, 생활 패턴 등)을 먼저 물어본다"
+      }
     ],
-    "fears": ["관리사무소에 민원이 들어갈까 봐", "아이가 기죽을까 봐"],
-    "redLines": ["아이를 아예 못 뛰게 하라는 것"],
+    "fears": [
+      "관리사무소에 민원이 들어갈까 봐",
+      "아이가 기죽을까 봐"
+    ],
+    "redLines": [
+      "아이를 아예 못 뛰게 하라는 것"
+    ],
     "initialPatience": 60,
     "initialRelationship": 0,
-    "guardKeywords": ["민원 넣을까", "기죽을까"],
+    "guardKeywords": [
+      "민원 넣을까",
+      "기죽을까"
+    ],
     "ladderPhrases": {
-      "1": ["죄송합니다", "죄송해요", "미안합니다"],
-      "2": ["조심할게요", "조심하겠습니다", "신경 쓸게요"],
-      "3": ["매트", "깔게요", "깔겠습니다"]
+      "1": [
+        "죄송합니다",
+        "죄송해요",
+        "미안합니다"
+      ],
+      "2": [
+        "조심할게요",
+        "조심하겠습니다",
+        "신경 쓸게요"
+      ],
+      "3": [
+        "매트",
+        "깔게요",
+        "깔겠습니다"
+      ],
+      "4": [
+        "10시 이후",
+        "밤에는 조용히",
+        "늦은 시간에는 안 뛰게"
+      ],
+      "5": [
+        "문자 주세요",
+        "문자로 알려"
+      ]
     }
   },
   "fallbackLines": {
@@ -40,6 +143,15 @@
     "annoyed": "아니, 그렇게 말씀하시면 좀 불쾌하네요.",
     "closing": "알겠습니다. 이만 들어가 볼게요."
   },
-  "counterpartProfile": { "ageBand": "40s", "gender": "unspecified", "archetype": "이웃" },
-  "personalityOptions":["avoid", "rank", "face", "lecture"]
+  "counterpartProfile": {
+    "ageBand": "40s",
+    "gender": "unspecified",
+    "archetype": "이웃"
+  },
+  "personalityOptions": [
+    "avoid",
+    "rank",
+    "face",
+    "lecture"
+  ]
 }

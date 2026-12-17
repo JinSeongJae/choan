@@ -154,6 +154,58 @@ describe("도전 단계: 깰 수 있고, 앞 단계 방법만으로는 못 깬�
   });
 });
 
+describe("도전 단계: 명절·층간소음", () => {
+  const all = loadScenarios();
+  const cases = [
+    { id: "holiday", labels: ["흔쾌히 허락받기", "친척들에게 대신 말해 주시게 하기", "명절에 언제 올지 편하게 정하기로 하기"] },
+    { id: "noise", labels: ["매트 설치 약속 받기", "매트에 밤 시간 약속까지 받기", "연락 방법까지 정해서 마무리하기"] },
+  ];
+
+  for (const { id, labels } of cases) {
+    const sc = all.get(id)!;
+    const gOf = (stage: number) => sc.goalOptions.findIndex((g) => g.stage === stage);
+
+    it(`${id}: 1·2·3단계와 연습 모드가 있고, 단계마다 상한이 1씩 오르고 조건이 하나씩 쌓인다`, () => {
+      expect([1, 2, 3].map((n) => sc.goalOptions[gOf(n)]!.label)).toEqual(labels);
+      expect(sc.goalOptions.filter((g) => g.stage === undefined)).toHaveLength(1);
+      const staged = [1, 2, 3].map((n) => scenarioForGoal(sc, gOf(n)).hidden);
+      expect(staged.map((h) => h.ceiling)).toEqual([3, 4, 5]);
+      expect(staged.map((h) => h.triggers.length)).toEqual([3, 4, 5]);
+      expect(staged[1]!.initialPatience).toBeLessThan(staged[0]!.initialPatience);
+      expect(stageProblems(sc)).toEqual([]);
+      // 연습 모드와 1단계는 원래 그대로
+      expect(scenarioForGoal(sc, gOf(1))).toEqual(sc);
+    });
+
+    for (const stage of [1, 2, 3]) {
+      for (const p of sc.personalityOptions) {
+        it(`${id} ${stage}단계 × ${p}: 모든 조건을 채우면 목표에 닿는다`, () => {
+          const gi = gOf(stage);
+          const s = scenarioForGoal(sc, gi);
+          const target = sc.goalOptions[gi]!.target;
+          const res = runTurns(initState(s, target), play(s.hidden.triggers.map((t) => t.id)), s, rulesFor(sc, gi, p));
+          expect(res.at(-1)!.state.offerLevel).toBe(target);
+          expect(res.at(-1)!.state.ended).toBe("agreed");
+        });
+      }
+    }
+
+    for (const stage of [2, 3]) {
+      for (const p of sc.personalityOptions) {
+        it(`${id} ${stage}단계 × ${p}: 앞 단계 조건만으로는 관계를 최대로 올려도 앞 단계 목표에서 멈춘다`, () => {
+          const gi = gOf(stage);
+          const s = scenarioForGoal(sc, gi);
+          const prev = scenarioForGoal(sc, gOf(stage - 1)).hidden.triggers.map((t) => t.id);
+          const target = sc.goalOptions[gi]!.target;
+          const res = runTurns(initState(s, target), [...warmUp(3), ...play(prev)], s, rulesFor(sc, gi, p));
+          expect(res.at(-1)!.state.offerLevel).toBe(target - 1);
+          expect(res.at(-1)!.state.ended).not.toBe("agreed");
+        });
+      }
+    }
+  }
+});
+
 describe("도전 단계: 판정 기억", () => {
   it("같은 대화라도 단계가 다르면 판정 기억 열쇠가 다르다 (조건 목록이 다르므로)", () => {
     const base = { personality: "rulebook" as const, history: [], utterance: "매출을 올렸습니다" };
