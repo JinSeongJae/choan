@@ -32,7 +32,7 @@ const app = (over: Partial<AppDeps> = {}) =>
 // ---------------------------------------------------------------- 숨은 조건 누설 검사
 
 const FORBIDDEN_KEYS = new Set([
-  "hidden", "ceiling", "offerLevel", "unlocked", "patience", "userAnchor", "bonusesGranted",
+  "hidden", "override", "addTriggers", "addFears", "addGuardKeywords", "ceiling", "offerLevel", "unlocked", "patience", "userAnchor", "bonusesGranted",
   "triggers", "fears", "redLines", "guardKeywords", "ladderPhrases", "fallbackLines",
   "directive", "judgment", "log", "events", "rules", "outcomeLadder", "initialPatience",
   "mustNotReveal", "actingNotes", "stance", "allowedOffer",
@@ -55,6 +55,13 @@ function hiddenStrings(): string[] {
   for (const s of scenarios.values()) {
     for (const t of s.hidden.triggers) out.push(t.id, t.description);
     out.push(...s.hidden.fears, ...s.hidden.redLines, ...s.hidden.guardKeywords);
+    // 도전 단계에서 더해지는 숨은 설정도
+    for (const g of s.goalOptions) {
+      const o = g.override;
+      if (!o) continue;
+      for (const t of o.addTriggers) out.push(t.id, t.description);
+      out.push(...o.addFears, ...(o.redLines ?? []), ...o.addGuardKeywords);
+    }
   }
   return out.filter((x) => x.length >= 2);
 }
@@ -76,15 +83,17 @@ describe("API: 보안 원칙 - 대화 중 숨은 조건은 브라우저로 나�
     expectNoLeak(res.body);
   });
 
-  it("모든 시나리오·성격의 세션 시작 응답", async () => {
+  it("모든 시나리오·성격·목표(도전 단계 포함)의 세션 시작 응답", async () => {
     const a = app();
     for (const s of scenarios.values()) {
       for (const p of s.personalityOptions) {
-        const res = await request(a)
-          .post("/api/sessions")
-          .send({ scenarioId: s.id, personality: p, goalIndex: 0 })
-          .expect(201);
-        expectNoLeak(res.body);
+        for (let goalIndex = 0; goalIndex < s.goalOptions.length; goalIndex++) {
+          const res = await request(a)
+            .post("/api/sessions")
+            .send({ scenarioId: s.id, personality: p, goalIndex })
+            .expect(201);
+          expectNoLeak(res.body);
+        }
       }
     }
   });

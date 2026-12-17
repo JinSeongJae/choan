@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AttemptSummary, FeedbackReport, Moment, SessionView } from "../../shared/types";
 import { api } from "../api";
 import { eul, eun } from "../../shared/josa";
+import { markCleared } from "../progress";
 
 const TONE_ICON: Record<FeedbackReport["headlineTone"], string> = {
   win_keep: "🌟",
@@ -59,20 +60,81 @@ function Compare({ attempts }: { attempts: AttemptSummary[] }) {
   );
 }
 
+function StageCard({
+  stage,
+  newlyOpened,
+  onNext,
+}: {
+  stage: NonNullable<FeedbackReport["stage"]>;
+  newlyOpened: boolean;
+  onNext: (goalIndex: number) => Promise<void>;
+}) {
+  const [starting, setStarting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  if (!stage.cleared) return null;
+  const next = stage.next;
+
+  async function go() {
+    if (!next) return;
+    setStarting(true);
+    setError(null);
+    try {
+      await onNext(next.index);
+    } catch (e) {
+      setError((e as Error).message);
+      setStarting(false);
+    }
+  }
+
+  if (!next) {
+    return (
+      <section className="card stage-card" aria-labelledby="stage-title">
+        <h3 id="stage-title">
+          <span aria-hidden="true">🏆 </span>마지막 단계까지 달성했어요
+        </h3>
+        <p>이 상황의 모든 도전 단계를 깼어요.</p>
+      </section>
+    );
+  }
+  return (
+    <section className="card stage-card" aria-labelledby="stage-title">
+      <h3 id="stage-title">
+        <span aria-hidden="true">🔓 </span>
+        {newlyOpened ? `${next.stage}단계 도전이 열렸어요` : `${next.stage}단계에 도전해 보세요`}
+      </h3>
+      <p>
+        {next.label} · 상대가 더 까다로워지고, 새로운 속사정이 생겨요.
+      </p>
+      <button type="button" className="primary" onClick={() => void go()} disabled={starting}>
+        {starting ? "준비 중…" : "다음 단계 도전"}
+      </button>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
 export function Result({
   session,
   onRestart,
   onRetry,
+  onNextStage,
 }: {
   session: SessionView;
   onRestart: () => void;
   /** 밀린 순간 직전으로 되감기 */
   onRetry: (moment: Moment) => Promise<void>;
+  /** 같은 상황·성격으로 다음 도전 단계 시작 */
+  onNextStage: (goalIndex: number) => Promise<void>;
 }) {
   const [report, setReport] = useState<FeedbackReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState<number | null>(null);
   const [retryError, setRetryError] = useState<string | null>(null);
+  const [newlyOpened, setNewlyOpened] = useState(false);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   async function retry(m: Moment) {
@@ -97,6 +159,10 @@ export function Result({
   useEffect(() => {
     if (report) headingRef.current?.focus();
   }, [report]);
+  // 단계를 달성했으면 브라우저 기록에 남긴다 (처음 달성이면 "열렸어요"로 알린다)
+  useEffect(() => {
+    if (report?.stage?.cleared) setNewlyOpened(markCleared(session.scenario.id, report.stage.stage));
+  }, [report, session.scenario.id]);
 
   if (!report) {
     return error ? (
@@ -152,6 +218,8 @@ export function Result({
           </small>
         </div>
       </div>
+
+      {report.stage && <StageCard stage={report.stage} newlyOpened={newlyOpened} onNext={onNextStage} />}
 
       {report.attempts.length > 1 && <Compare attempts={report.attempts} />}
 

@@ -53,7 +53,15 @@ export function clearJudgeCache(): void {
 export function judgeCacheKey(model: string, input: JudgeInput): string {
   return createHash("sha256")
     .update(
-      JSON.stringify([model, input.scenario.id, input.personality, input.history, input.utterance]),
+      // 같은 상황이라도 도전 단계마다 양보 조건이 달라 판정이 달라지므로, 조건 id도 열쇠에 넣는다
+      JSON.stringify([
+        model,
+        input.scenario.id,
+        input.scenario.hidden.triggers.map((t) => t.id),
+        input.personality,
+        input.history,
+        input.utterance,
+      ]),
     )
     .digest("hex");
 }
@@ -70,6 +78,7 @@ export async function judgeUtterance(input: JudgeInput): Promise<JudgeOutput> {
     user: judgeUserPrompt(input.history, input.utterance, input.scenario),
     maxTokens: 1024,
     deterministic: true,
+    purpose: "judge",
     fast: true,
   });
   // 거절·차단·형식 오류면 중립 판정으로 대신하고, 기억하지 않는다

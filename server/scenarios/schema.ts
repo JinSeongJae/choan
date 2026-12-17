@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { PERSONALITY_IDS } from "../../shared/personalities";
 
-const RulesSchema = z
+export const RulesSchema = z
   .object({
     maxTurns: z.number().int().min(1),
     aggressivePatiencePenalty: z.number(),
@@ -14,6 +14,24 @@ const RulesSchema = z
     swayedTreatedAsRetreat: z.boolean(),
   })
   .partial();
+
+const TriggerSchema = z.object({ id: z.string().regex(/^[a-z_]+$/), description: z.string() });
+
+/** 도전 단계에서 바뀌는 숨은 설정. 목표만 올리면 깰 수 없으므로 상대도 같이 바꾼다. */
+export const StageOverrideSchema = z.object({
+  ceiling: z.number().int().min(0).optional(),
+  initialOffer: z.number().int().min(0).optional(),
+  initialPatience: z.number().int().min(1).max(100).optional(),
+  initialRelationship: z.number().int().min(-3).max(3).optional(),
+  /** 이 단계에서 새로 생기는 양보 조건 (앞 단계 조건에 더해진다) */
+  addTriggers: z.array(TriggerSchema).default([]),
+  /** 이 단계에서 새로 드러나는 속마음 */
+  addFears: z.array(z.string()).default([]),
+  addGuardKeywords: z.array(z.string()).default([]),
+  redLines: z.array(z.string()).optional(),
+  /** 규칙 수치. 벌점(…Penalty)은 성격 값보다 클 때만 덮어쓴다 (단계가 오르면 더 엄격해지기만 한다) */
+  rules: RulesSchema.optional(),
+});
 
 export const ScenarioSchema = z
   .object({
@@ -31,16 +49,27 @@ export const ScenarioSchema = z
     situation: z.string(),
     /** 상대의 첫 대사. 고정해 두면 첫 화면이 빠르고 매번 같다. */
     openingLine: z.string(),
+    /**
+     * 목표 목록. stage가 있으면 도전 단계다: 1단계는 처음부터 열려 있고, n단계는 n-1단계를 달성하면 열린다.
+     * stage가 없는 목표(예: "3% 이상")는 언제나 고를 수 있는 연습 모드다.
+     * 단계가 이어지면 앞 단계의 override가 차례로 쌓인다 (3단계 = 기본 + 2단계 + 3단계).
+     * override는 서버 전용이고, 결과 화면 전에는 브라우저로 나가지 않는다.
+     */
     goalOptions: z
-      .array(z.object({ label: z.string(), target: z.number().int().min(0) }))
+      .array(
+        z.object({
+          label: z.string(),
+          target: z.number().int().min(0),
+          stage: z.number().int().min(1).optional(),
+          override: StageOverrideSchema.optional(),
+        }),
+      )
       .min(1),
     outcomeLadder: z.array(z.string()).min(2),
     hidden: z.object({
       ceiling: z.number().int().min(0),
       initialOffer: z.number().int().min(0).default(0),
-      triggers: z
-        .array(z.object({ id: z.string().regex(/^[a-z_]+$/), description: z.string() }))
-        .min(1),
+      triggers: z.array(TriggerSchema).min(1),
       fears: z.array(z.string()),
       redLines: z.array(z.string()),
       initialPatience: z.number().int().min(1).max(100),
@@ -87,7 +116,15 @@ export const ScenarioSchema = z
       if (g.target > top) {
         ctx.addIssue({ code: "custom", message: "목표 단계가 범위를 넘습니다", path: ["goalOptions", i, "target"] });
       }
+      if (g.override && g.stage === undefined) {
+        ctx.addIssue({ code: "custom", message: "override는 도전 단계(stage)에만 둘 수 있습니다", path: ["goalOptions", i] });
+      }
     });
+    // 단계 번호는 1부터 빠짐없이, 겹치지 않게 (단계별 상한·조건 검사는 stage.ts의 stageProblems)
+    const stages = s.goalOptions.flatMap((g) => (g.stage === undefined ? [] : [g.stage])).sort((a, b) => a - b);
+    if (stages.some((n, i) => n !== i + 1)) {
+      ctx.addIssue({ code: "custom", message: "도전 단계 번호는 1부터 차례대로, 겹치지 않아야 합니다", path: ["goalOptions"] });
+    }
     const ids = s.hidden.triggers.map((t) => t.id);
     if (new Set(ids).size !== ids.length) {
       ctx.addIssue({ code: "custom", message: "양보 조건 id가 중복됩니다", path: ["hidden", "triggers"] });

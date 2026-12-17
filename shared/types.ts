@@ -36,6 +36,16 @@ export interface CounterpartProfile {
   archetype: string;
 }
 
+/** 목표 하나. 도전 단계면 stage가 있고, 잠금 여부는 브라우저가 기록을 보고 판단한다 */
+export interface PublicGoal {
+  index: number;
+  label: string;
+  /** 도전 단계 번호 (1부터). 연습 모드 목표는 null */
+  stage: number | null;
+  /** 이 목표가 열리려면 먼저 달성해야 하는 목표의 index. 처음부터 열려 있으면 null */
+  requires: number | null;
+}
+
 export interface PublicScenario {
   id: string;
   title: string;
@@ -44,7 +54,7 @@ export interface PublicScenario {
   counterpartRole: string;
   relationship: string;
   situation: string;
-  goals: { index: number; label: string }[];
+  goals: PublicGoal[];
   personalities: PublicPersonality[];
   profile: CounterpartProfile | null;
   /** 사용자가 직접 넣은 상황을 AI가 만든 것이면 true */
@@ -78,7 +88,10 @@ export interface SessionView {
   rewoundFrom: number | null;
   scenario: PublicScenario;
   personality: PublicPersonality;
+  goalIndex: number;
   goalLabel: string;
+  /** 도전 단계 번호. 연습 모드면 null */
+  stage: number | null;
   history: ChatLine[];
   turn: number;
   maxTurns: number;
@@ -167,6 +180,16 @@ export interface FeedbackReport {
     min: -3;
     max: 3;
   };
+  /**
+   * 도전 단계 결과. 단계 목표가 아니면 null.
+   * cleared: 이번에 이 단계를 달성했는가 → 브라우저가 기록에 남기고 다음 단계를 연다.
+   * next: 다음 단계 목표 (마지막 단계면 null)
+   */
+  stage: {
+    stage: number;
+    cleared: boolean;
+    next: { index: number; label: string; stage: number } | null;
+  } | null;
   quadrant: Quadrant;
   quadrantText: string;
   /** 결과 화면 맨 위 한 줄 (지난 시도와 비교하거나, 얻어 낸 것을 먼저 말함) */

@@ -2,6 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { ScenarioSchema, type Scenario } from "./schema";
+import { stageProblems } from "./stage";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const DATA_DIR = path.join(here, "data");
@@ -18,6 +19,10 @@ export function loadScenarios(): Map<string, Scenario> {
     const result = ScenarioSchema.safeParse(raw);
     if (!result.success) {
       throw new Error(`시나리오 ${file}가 스키마에 맞지 않습니다:\n${result.error.message}`);
+    }
+    const problems = stageProblems(result.data);
+    if (problems.length > 0) {
+      throw new Error(`시나리오 ${file}의 도전 단계 설정이 잘못됐습니다:\n${problems.join("\n")}`);
     }
     if (map.has(result.data.id)) throw new Error(`시나리오 id 중복: ${result.data.id}`);
     map.set(result.data.id, result.data);

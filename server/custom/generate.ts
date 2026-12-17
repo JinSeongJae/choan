@@ -126,6 +126,7 @@ export const llmGenerateScenario: ScenarioGenerator = (input) =>
     user: generateUserPrompt(input),
     maxTokens: 4096,
     fast: false,
+    purpose: "custom",
   });
 
 /**

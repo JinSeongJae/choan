@@ -17,6 +17,15 @@ export function App() {
   const toIntro = () => setScreen({ name: "intro" });
   const toSetup = () => setScreen({ name: "setup" });
 
+  async function nextStage(session: SessionView, goalIndex: number) {
+    const view = await api.start({
+      scenarioId: session.scenario.id,
+      personality: session.personality.id,
+      goalIndex,
+    });
+    setScreen({ name: "chat", session: view });
+  }
+
   async function retry(session: SessionView, moment: Moment) {
     const view = await api.rewind(session.sessionId, moment.turn);
     setScreen({ name: "chat", session: view, hint: moment });
@@ -51,6 +60,7 @@ export function App() {
             session={screen.session}
             onRestart={toSetup}
             onRetry={(m) => retry(screen.session, m)}
+            onNextStage={(g) => nextStage(screen.session, g)}
           />
         )}
       </main>

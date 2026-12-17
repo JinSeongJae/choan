@@ -9,6 +9,7 @@ import type { EngineState, TurnEvents, ActingDirective } from "../engine/engine"
 import type { EngineRules } from "../engine/rules";
 import type { Judgment } from "../engine/judgment";
 import type { Scenario } from "../scenarios/schema";
+import { emptyUsage, type Usage } from "../llm/usage";
 
 /** 한 턴의 기록. 피드백(밀린 순간)과 되감기의 근거 */
 export interface TurnLog {
@@ -44,6 +45,8 @@ export interface Session {
   pastAttempts: AttemptSummary[];
   /** 피드백 보고서 (대화가 끝난 뒤 한 번만 만든다) */
   feedback?: Promise<FeedbackReport>;
+  /** 이 세션(되감기 포함)에서 쓴 AI 토큰 (비용 측정용, 대화 내용은 없음) */
+  usage: Usage;
   /** 턴 처리 중이면 true (같은 세션에 동시 요청 막기) */
   busy: boolean;
   createdAt: number;
@@ -58,7 +61,7 @@ export class SessionStore {
   create(
     data: Omit<
       Session,
-      "id" | "busy" | "createdAt" | "log" | "attempt" | "rewoundFrom" | "pastAttempts" | "safetyStop"
+      "id" | "busy" | "createdAt" | "log" | "attempt" | "rewoundFrom" | "pastAttempts" | "safetyStop" | "usage"
     >,
   ): Session {
     this.sweep();
@@ -72,6 +75,7 @@ export class SessionStore {
       rewoundFrom: null,
       pastAttempts: [],
       safetyStop: null,
+      usage: emptyUsage(),
     };
     this.sessions.set(s.id, s);
     return s;

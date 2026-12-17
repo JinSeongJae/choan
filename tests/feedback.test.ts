@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { emptyUsage } from "../server/llm/usage";
 import request from "supertest";
 import { createApp, type AppDeps } from "../server/app";
 import { neutralJudgment, type Judgment } from "../server/engine/judgment";
@@ -33,7 +34,7 @@ function sessionFrom(turns: [string, Partial<Judgment>][], goalIndex = 0): Sessi
   }
   return {
     id: "t", scenario: salary, personality: "rulebook", goalIndex, rules, state, history, log,
-    busy: false, createdAt: 0, attempt: 1, rewoundFrom: null, pastAttempts: [], safetyStop: null,
+    busy: false, createdAt: 0, attempt: 1, rewoundFrom: null, pastAttempts: [], safetyStop: null, usage: emptyUsage(),
   };
 }
 

@@ -170,7 +170,7 @@ describe("인용문과 판정 정리", () => {
       {
         ...neutralJudgment(),
         triggersMet: ["performance_evidence", "invented", "performance_evidence"],
-        requestedLevel: 9,
+        requestedLevel: 99,
         quote: "제가 하지 않은 말",
       },
       salary,

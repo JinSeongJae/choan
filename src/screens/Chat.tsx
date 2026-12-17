@@ -123,7 +123,7 @@ export function Chat({
         <div className="who-block">
           <strong>{scenario.counterpartRole}</strong>
           <small>
-            {personality.label} · 목표 {initial.goalLabel}
+            {personality.label} · 목표 {initial.stage !== null && `${initial.stage}단계 · `}{initial.goalLabel}
           </small>
         </div>
         {!safety && (

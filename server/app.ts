@@ -5,6 +5,7 @@ import type { ApiErrorBody, ChatLine, CustomScenarioResponse, TurnResponse } fro
 import { initState, step } from "./engine/engine";
 import { resolveRules } from "./engine/rules";
 import { loadScenarios } from "./scenarios/loader";
+import { applyStageRules, scenarioForGoal, stageRulesFor } from "./scenarios/stage";
 import { judgeUtterance, type JudgeInput, type JudgeOutput } from "./llm/judge";
 import { act, type ActInput, type ActOutput } from "./llm/actor";
 import { SessionStore } from "./session/store";
@@ -18,6 +19,7 @@ import { CustomScenarioStore } from "./custom/store";
 import { eul, eun } from "../shared/josa";
 import { detectPersonalInfo } from "./custom/privacy";
 import { RateLimiter, limitsFromEnv } from "./ratelimit";
+import { describeUsage, withUsage } from "./llm/usage";
 
 export interface AppDeps {
   judge: (input: JudgeInput) => Promise<JudgeOutput>;
@@ -168,13 +170,21 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     const goal = scenario.goalOptions[body.data.goalIndex];
     if (!goal) throw new HttpError(400, "없는 목표입니다");
 
+    // 도전 단계면 그 단계의 숨은 설정(상한·인내심·새 조건)을 쌓은 시나리오로 대화한다.
+    // 단계 잠금은 브라우저가 기록을 보고 판단한다 (로그인 전이라 서버는 기록이 없다).
+    // 잠긴 단계를 억지로 시작해도 숨은 조건은 결과 화면 전까지 나가지 않는다.
+    const staged = scenarioForGoal(scenario, body.data.goalIndex);
+    const rules = applyStageRules(
+      resolveRules(staged.rules, body.data.personality),
+      stageRulesFor(scenario, body.data.goalIndex),
+    );
     const session = deps.store.create({
-      scenario,
+      scenario: staged,
       personality: body.data.personality,
       goalIndex: body.data.goalIndex,
-      rules: resolveRules(scenario.rules, body.data.personality),
-      state: initState(scenario, goal.target),
-      history: [{ speaker: "counterpart", text: scenario.openingLine }],
+      rules,
+      state: initState(staged, goal.target),
+      history: [{ speaker: "counterpart", text: staged.openingLine }],
     });
     res.status(201).json(sessionView(session));
   });
@@ -219,12 +229,12 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     s.busy = true;
     try {
       // LLM 호출이 모두 끝난 뒤에만 세션을 바꾼다 (중간에 실패하면 이 턴은 없던 일)
-      const judged = await deps.judge({
+      const judged = await withUsage(s.usage, () => deps.judge({
         scenario: s.scenario,
         personality: s.personality,
         history: s.history,
         utterance: text,
-      });
+      }));
       // 2) 판정 LLM이 돌려 말한 위험 신호를 잡으면 멈춘다
       if (judged.judgment.risk !== "none") {
         res.json(stop(judged.judgment.risk));
@@ -233,12 +243,12 @@ export function createApp(partial: Partial<AppDeps> = {}) {
       const before = s.state;
       const result = step(before, judged.judgment, s.scenario, s.rules);
       const history: ChatLine[] = [...s.history, { speaker: "user", text }];
-      const line = await deps.act({
+      const line = await withUsage(s.usage, () => deps.act({
         scenario: s.scenario,
         personality: s.personality,
         history,
         directive: result.directive,
-      });
+      }));
 
       s.history = [...history, { speaker: "counterpart", text: line.text }];
       s.state = result.state;
@@ -278,7 +288,16 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
     if (s.safetyStop) throw new HttpError(409, "안전 안내로 연습이 멈춘 대화입니다");
     if (!s.state.ended) throw new HttpError(409, "대화가 끝난 뒤에 결과를 볼 수 있습니다");
-    s.feedback ??= buildReport(s, deps.coach);
+    if (!s.feedback) {
+      s.feedback = withUsage(s.usage, () => buildReport(s, deps.coach));
+      // 한 판(되감기 포함)이 끝날 때마다 지금까지 쓴 토큰을 남긴다. 대화 내용은 남기지 않는다.
+      const usage = s.usage;
+      const tag = `[usage] ${s.scenario.id} 목표${s.goalIndex} ${s.attempt}차 ${s.state.turn}턴`;
+      void s.feedback.then(
+        () => console.log(`${tag}: ${describeUsage(usage)}`),
+        () => {},
+      );
+    }
     try {
       res.json(await s.feedback);
     } catch (e) {

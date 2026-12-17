@@ -6,6 +6,7 @@ import { ApiError, GoogleGenAI } from "@google/genai";
 import Anthropic from "@anthropic-ai/sdk";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import { config } from "../config";
+import { recordUsage, type Purpose } from "./usage";
 
 export interface CallOptions {
   model: string;
@@ -16,6 +17,8 @@ export interface CallOptions {
   deterministic?: boolean;
   /** 빠른 호출(생각 최소화). 피드백처럼 품질이 중요한 호출은 false */
   fast?: boolean;
+  /** 비용 측정용 분류 (토큰 기록에만 쓴다) */
+  purpose?: Purpose;
 }
 
 /** JSON 스키마에 맞는 응답. 거절·차단·형식 오류면 null */
@@ -98,6 +101,14 @@ async function geminiCall(opts: CallOptions, extra: Record<string, unknown>): Pr
       }
     }
   }
+  const um = res.usageMetadata;
+  const thinking = um?.thoughtsTokenCount ?? 0;
+  recordUsage(opts.purpose ?? "other", {
+    inputTokens: um?.promptTokenCount ?? 0,
+    // Gemini는 생각 토큰을 출력 요금으로 받는다
+    outputTokens: (um?.candidatesTokenCount ?? 0) + thinking,
+    thinkingTokens: thinking,
+  });
   if (res.promptFeedback?.blockReason) return null;
   const finish = res.candidates?.[0]?.finishReason;
   if (finish && finish !== "STOP" && finish !== "MAX_TOKENS") return null;
@@ -131,6 +142,15 @@ function claudeEffort(opts: CallOptions) {
   return { effort: opts.fast ? ("low" as const) : ("medium" as const) };
 }
 
+function recordClaude(opts: CallOptions, u: { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null }) {
+  recordUsage(opts.purpose ?? "other", {
+    inputTokens: u.input_tokens + (u.cache_read_input_tokens ?? 0) + (u.cache_creation_input_tokens ?? 0),
+    // Claude의 output_tokens에는 생각 토큰이 이미 들어 있다 (따로 나뉘지 않음)
+    outputTokens: u.output_tokens,
+    thinkingTokens: 0,
+  });
+}
+
 async function claudeJson(schema: z.ZodType, opts: CallOptions): Promise<unknown | null> {
   const res = await getClaude().messages.parse({
     model: opts.model,
@@ -139,6 +159,7 @@ async function claudeJson(schema: z.ZodType, opts: CallOptions): Promise<unknown
     messages: [{ role: "user", content: opts.user }],
     output_config: { ...claudeEffort(opts), format: zodOutputFormat(schema) },
   });
+  recordClaude(opts, res.usage);
   if (res.stop_reason === "refusal") return null;
   return res.parsed_output ?? null;
 }
@@ -151,6 +172,7 @@ async function claudeText(opts: CallOptions): Promise<string | null> {
     messages: [{ role: "user", content: opts.user }],
     output_config: claudeEffort(opts),
   });
+  recordClaude(opts, res.usage);
   if (res.stop_reason === "refusal") return null;
   const text = res.content
     .filter((b) => b.type === "text")

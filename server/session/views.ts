@@ -6,6 +6,7 @@ import type { EngineState, Stance } from "../engine/engine";
 import type { Scenario } from "../scenarios/schema";
 import type { Session } from "./store";
 import { safetyNotice } from "../../shared/safety";
+import { requiredGoalIndex } from "../scenarios/stage";
 
 export function publicPersonality(id: PersonalityId): PublicPersonality {
   const p = PERSONALITIES[id];
@@ -22,7 +23,12 @@ export function publicScenario(s: Scenario): PublicScenario {
     counterpartRole: s.counterpartRole,
     relationship: s.relationship,
     situation: s.situation,
-    goals: s.goalOptions.map((g, index) => ({ index, label: g.label })),
+    goals: s.goalOptions.map((g, index) => ({
+      index,
+      label: g.label,
+      stage: g.stage ?? null,
+      requires: requiredGoalIndex(s, index),
+    })),
     personalities: s.personalityOptions.map(publicPersonality),
     profile: s.counterpartProfile
       ? {
@@ -66,7 +72,9 @@ export function sessionView(s: Session): SessionView {
     rewoundFrom: s.rewoundFrom,
     scenario: publicScenario(s.scenario),
     personality: publicPersonality(s.personality),
+    goalIndex: s.goalIndex,
     goalLabel: s.scenario.goalOptions[s.goalIndex]!.label,
+    stage: s.scenario.goalOptions[s.goalIndex]!.stage ?? null,
     history: s.history.map((l) => ({ speaker: l.speaker, text: l.text })),
     turn: s.state.turn,
     maxTurns: s.rules.maxTurns,

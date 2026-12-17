@@ -27,7 +27,7 @@ export interface ActOutput {
 export type LineGenerator = (system: string, user: string) => Promise<string | null>;
 
 export const llmLineGenerator: LineGenerator = (system, user) =>
-  generateText({ model: config.models.actor, system, user, maxTokens: 400, fast: true });
+  generateText({ model: config.models.actor, system, user, maxTokens: 400, fast: true, purpose: "actor" });
 
 /** 이름표·따옴표·줄바꿈 정리 */
 export function cleanLine(raw: string, counterpartRole: string): string {

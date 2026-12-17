@@ -41,6 +41,7 @@ npm run dev              # http://localhost:5173
 
 - Gemini 키는 [Google AI Studio](https://aistudio.google.com/apikey)에서 만듭니다. `.env`는 `.gitignore`에 있어 저장소에 올라가지 않습니다.
 - `npm test` 테스트, `npm run typecheck` 타입 검사
+- `npx tsx scripts/play-stage.ts --stage 2 --mode full --games 3` 도전 단계를 실제 AI로 몇 판 해 보고, 깰 수 있는지와 한 판당 AI 비용을 잽니다 (`--mode base`면 앞 단계 방법만 써서 못 깨는지 확인). 단가는 `.env`의 `PRICE_INPUT_PER_M`, `PRICE_OUTPUT_PER_M`(100만 토큰당 달러)로 바꿀 수 있습니다.
 
 ## Render에 배포
 

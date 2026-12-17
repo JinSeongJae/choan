@@ -7,6 +7,7 @@ import { config } from "../config";
 import { generateJson } from "../llm/provider";
 import { transcript } from "../llm/prompts";
 import type { Session } from "../session/store";
+import { nextGoalIndex } from "../scenarios/stage";
 import { findMoments, headlineOf, KIND_LABEL, QUADRANT_TEXT, quadrantOf, type FoundMoment } from "./moments";
 
 const END_TEXT = {
@@ -75,6 +76,7 @@ export const llmCoach: Coach = async (session, found) => {
     system,
     user,
     maxTokens: 2048,
+    purpose: "feedback",
     fast: false,
   });
 };
@@ -185,6 +187,20 @@ export async function buildReport(s: Session, coach: Coach = llmCoach): Promise<
     attempts,
   });
 
+  const stageNo = goal.stage ?? null;
+  const nextIdx = nextGoalIndex(sc, s.goalIndex);
+  const stage: FeedbackReport["stage"] =
+    stageNo === null
+      ? null
+      : {
+          stage: stageNo,
+          cleared: goalMet,
+          next:
+            nextIdx === null
+              ? null
+              : { index: nextIdx, label: sc.goalOptions[nextIdx]!.label, stage: sc.goalOptions[nextIdx]!.stage! },
+        };
+
   return {
     outcome: {
       agreedLabel: agreed ? sc.outcomeLadder[st.offerLevel]! : null,
@@ -194,6 +210,7 @@ export async function buildReport(s: Session, coach: Coach = llmCoach): Promise<
       endText: END_TEXT[st.ended],
     },
     relationship: { start: relStart, end: st.relationship, min: -3, max: 3 },
+    stage,
     quadrant,
     quadrantText: QUADRANT_TEXT[quadrant],
     headline: head.text,

@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import type { PublicScenario, SessionView } from "../../shared/types";
 import { api } from "../api";
 import { CustomForm } from "./CustomForm";
-import { eun } from "../../shared/josa";
+import { eul, eun } from "../../shared/josa";
+import { isLocked } from "../progress";
 
 /** 단계: 상황 → (내 상황 직접 넣기) → 상대 성격 → 목표 */
 type Step = "scenario" | "custom" | "personality" | "goal";
@@ -160,17 +161,28 @@ export function Setup({ onStarted }: { onStarted: (s: SessionView) => void }) {
           {scenario.title} · {scenario.personalities.find((p) => p.id === personality)?.label}
         </p>
         <div className="options" role="radiogroup" aria-labelledby="setup-title">
-          {scenario.goals.map((g) => (
-            <Option
-              key={g.index}
-              name="goal"
-              checked={g.index === goalIndex}
-              onChange={() => setGoalIndex(g.index)}
-              title={g.label}
-            />
-          ))}
+          {goalsInOrder(scenario).map((g) => {
+            // 잠긴 단계는 여는 조건만 보여 준다 (그 단계의 숨은 조건은 서버에만 있다)
+            const locked = isLocked(scenario.id, g);
+            const need = g.requires === null ? null : scenario.goals[g.requires];
+            return (
+              <Option
+                key={g.index}
+                name="goal"
+                checked={g.index === goalIndex}
+                onChange={() => setGoalIndex(g.index)}
+                title={g.label}
+                tag={g.stage !== null ? `${g.stage}단계` : scenario.goals.some((x) => x.stage !== null) ? "연습" : undefined}
+                sub={locked && need ? `${eul(need.label)} 달성하면 열려요` : undefined}
+                locked={locked}
+              />
+            );
+          })}
         </div>
-        <p className="fine">상대가 속으로 무엇에 움직일지는 대화가 끝난 뒤에 공개돼요.</p>
+        <p className="fine">
+          {scenario.goals.some((g) => g.stage !== null) && "단계가 올라갈수록 상대도 더 까다로워지고, 새로운 속사정이 생겨요. "}
+          상대가 속으로 무엇에 움직일지는 대화가 끝난 뒤에 공개돼요.
+        </p>
       </>
     );
     next = { label: starting ? "준비 중…" : "대화 시작하기", disabled: starting, go: () => void start() };
@@ -207,28 +219,44 @@ export function Setup({ onStarted }: { onStarted: (s: SessionView) => void }) {
   );
 }
 
+/** 목표 보여 줄 순서: 도전 단계(1, 2, 3…) 먼저, 연습 모드는 뒤에 */
+function goalsInOrder(s: PublicScenario) {
+  const staged = s.goals.filter((g) => g.stage !== null).sort((a, b) => a.stage! - b.stage!);
+  return [...staged, ...s.goals.filter((g) => g.stage === null)];
+}
+
 function Option({
   name,
   checked,
   onChange,
   title,
   sub,
+  tag,
+  locked = false,
 }: {
   name: string;
   checked: boolean;
   onChange: () => void;
   title: string;
   sub?: string;
+  /** 제목 옆 작은 꼬리표 (예: "2단계") */
+  tag?: string;
+  /** 잠긴 선택지: 고를 수 없고 🔒를 보인다 */
+  locked?: boolean;
 }) {
   return (
-    <label className={`option${checked ? " checked" : ""}`}>
-      <input type="radio" name={name} checked={checked} onChange={onChange} />
+    <label className={`option${checked ? " checked" : ""}${locked ? " locked" : ""}`}>
+      <input type="radio" name={name} checked={checked} onChange={onChange} disabled={locked} />
       <span className="option-text">
-        <strong>{title}</strong>
+        <strong>
+          {tag && <span className="tag">{tag}</span>}
+          {title}
+          {locked && <span className="sr-only"> (잠김)</span>}
+        </strong>
         {sub && <small>{sub}</small>}
       </span>
       <span className="check" aria-hidden="true">
-        {checked ? "✓" : ""}
+        {locked ? "🔒" : checked ? "✓" : ""}
       </span>
     </label>
   );
