@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AttemptSummary, FeedbackReport, Moment, SessionView } from "../../shared/types";
 import { api } from "../api";
 import { eul, eun } from "../../shared/josa";
-import { markCleared } from "../progress";
+import { clearedScenarioCount, markCleared } from "../progress";
 import { saveReport } from "../collection";
 import type { CardChange } from "../../shared/collection";
 import { playEffect, playSting, stingFor } from "../music";
@@ -161,6 +161,8 @@ export function Result({
   const [retryError, setRetryError] = useState<string | null>(null);
   const [newlyOpened, setNewlyOpened] = useState(false);
   const [cardChange, setCardChange] = useState<CardChange | null>(null);
+  /** 이번 결과로 새로 열린 기본 상황 이름 */
+  const [newScenario, setNewScenario] = useState<string | null>(null);
   /** 이 시도의 결과를 이미 기록했는가 (결과를 두 번 받아도 한 번만 기록·판정한다) */
   const recorded = useRef<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -194,8 +196,17 @@ export function Result({
     const key = `${session.sessionId}-${session.attempt}`;
     if (!report || recorded.current === key) return;
     recorded.current = key;
+    const countBefore = clearedScenarioCount();
     const opened = report.stage?.cleared ? markCleared(session.scenario.id, report.stage.stage) : false;
     setNewlyOpened(opened);
+    // 처음으로 1단계를 깬 상황이면 잠긴 기본 상황이 하나 열릴 수 있다
+    const countAfter = clearedScenarioCount();
+    if (countAfter > countBefore) {
+      api
+        .scenarios()
+        .then((list) => setNewScenario(list.find((x) => x.unlockAfter === countAfter)?.title ?? null))
+        .catch(() => {});
+    }
     // 직접 만든 상황은 도감에 담지 않는다
     const change = session.scenario.custom ? null : saveReport(session.scenario.id, session.personality.id, report);
     setCardChange(change);
@@ -268,6 +279,15 @@ export function Result({
       </div>
 
       {report.stage && <StageCard stage={report.stage} newlyOpened={newlyOpened} onNext={onNextStage} />}
+
+      {newScenario && (
+        <p className="collection-note" role="status">
+          <span aria-hidden="true">🔓 </span>새 상황이 열렸어요: <strong>{newScenario}</strong>
+          <button type="button" onClick={onRestart}>
+            연습하러 가기
+          </button>
+        </p>
+      )}
 
       {report.attempts.length > 1 && <Compare attempts={report.attempts} />}
 

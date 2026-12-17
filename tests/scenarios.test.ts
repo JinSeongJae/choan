@@ -8,9 +8,28 @@ import { resolveRules } from "../server/engine/rules";
 describe("시나리오 데이터", () => {
   const all = loadScenarios();
 
-  it("MVP 시나리오 3개가 스키마를 통과한다", () => {
-    expect([...all.keys()].sort()).toEqual(["holiday", "noise", "salary"]);
+  it("기본 3개 + 깰수록 열리는 4개가 스키마를 통과한다", () => {
+    expect([...all.keys()].sort()).toEqual(["holiday", "jeonse", "loan", "noise", "resign", "salary", "wedding"]);
+    const locked = [...all.values()].filter((s) => s.unlockOrder !== undefined).map((s) => [s.id, s.unlockOrder]);
+    expect(locked.sort((a, b) => (a[1] as number) - (b[1] as number))).toEqual([
+      ["resign", 1],
+      ["loan", 2],
+      ["jeonse", 3],
+      ["wedding", 4],
+    ]);
   });
+
+  for (const id of ["resign", "loan", "jeonse", "wedding"]) {
+    it(`${id}: 1단계(상한까지)와 연습 모드가 있고, 숨은 조건 문구가 첫 대사·상황 설명에 없다`, () => {
+      const s = all.get(id)!;
+      expect(s.goalOptions.find((g) => g.stage === 1)!.target).toBe(s.hidden.ceiling);
+      expect(s.goalOptions.filter((g) => g.stage === undefined)).toHaveLength(1);
+      for (const k of s.hidden.guardKeywords) {
+        expect(s.openingLine).not.toContain(k);
+        expect(s.situation).not.toContain(k);
+      }
+    });
+  }
 
   it("상한이 결과 단계 범위를 넘으면 스키마가 거부한다", () => {
     const bad = structuredClone(all.get("salary")!);

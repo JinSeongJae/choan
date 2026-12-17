@@ -27,6 +27,8 @@ export function loadScenarios(): Map<string, Scenario> {
     if (map.has(result.data.id)) throw new Error(`시나리오 id 중복: ${result.data.id}`);
     map.set(result.data.id, result.data);
   }
+  const orders = [...map.values()].flatMap((s) => (s.unlockOrder === undefined ? [] : [s.unlockOrder])).sort((a, b) => a - b);
+  if (orders.some((n, i) => n !== i + 1)) throw new Error(`잠긴 상황의 unlockOrder는 1부터 빠짐없이, 겹치지 않게: ${orders.join(",")}`);
   cache = map;
   return map;
 }

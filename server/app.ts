@@ -114,9 +114,11 @@ export function createApp(partial: Partial<AppDeps> = {}) {
 
   app.get("/api/scenarios", (_req, res) => {
     // 발표 데모 순서: 연봉 협상을 맨 앞에
+    // 열린 상황 다음에 잠긴 상황(여는 순서대로)
     const order = ["salary", "holiday", "noise"];
-    const rank = (id: string) => (order.includes(id) ? order.indexOf(id) : order.length);
-    const list = [...scenarios.values()].sort((a, b) => rank(a.id) - rank(b.id));
+    const rank = (s: { id: string; unlockOrder?: number }) =>
+      s.unlockOrder !== undefined ? 100 + s.unlockOrder : order.includes(s.id) ? order.indexOf(s.id) : 50;
+    const list = [...scenarios.values()].sort((a, b) => rank(a) - rank(b));
     res.json(list.map(publicScenario));
   });
 

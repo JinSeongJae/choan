@@ -55,6 +55,8 @@ export interface PublicScenario {
   relationship: string;
   situation: string;
   goals: PublicGoal[];
+  /** 잠긴 기본 상황이면 열리는 데 필요한 "1단계를 깬 상황 수". 처음부터 열려 있으면 null */
+  unlockAfter: number | null;
   personalities: PublicPersonality[];
   profile: CounterpartProfile | null;
   /** 사용자가 직접 넣은 상황을 AI가 만든 것이면 true */

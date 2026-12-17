@@ -1623,3 +1623,11 @@ html.snap {
   opacity: 0.6;
   cursor: not-allowed;
 }
+
+/* 잠긴 기본 상황 묶음 제목 (설정 1단계) */
+.options-heading {
+  margin: 12px 0 0;
+  color: var(--sub);
+  font-size: 0.88rem;
+  font-weight: 700;
+}

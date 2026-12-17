@@ -4,7 +4,7 @@ import { cardKey, type CollectionCard } from "../../shared/collection";
 import { wa } from "../../shared/josa";
 import { api } from "../api";
 import { loadCollection } from "../collection";
-import { clearedStage } from "../progress";
+import { clearedStage, isScenarioLocked } from "../progress";
 import { useAccount } from "../account";
 
 /** 속마음 도감: 상황 × 상대 성격마다 카드 한 장. 대화를 끝내야 열린다 */
@@ -65,7 +65,7 @@ export function Collection({ onPractice }: { onPractice: () => void }) {
           <span style={{ width: `${total ? (opened / total) * 100 : 0}%` }} />
         </div>
         <p className="fine">
-          대화를 끝내면 그 상대의 속마음 카드가 열려요. 단계를 올라갈수록 새로 알게 된 조건이 카드에 더해져요.
+          대화를 끝내면 그 상대의 속마음 카드가 열려요. 단계를 올라갈수록 새로 알게 된 조건이 카드에 더해져요.{" "}
           {account.status === "signedIn"
             ? "기록은 내 계정에 저장돼요."
             : account.status === "signedOut"
@@ -75,6 +75,7 @@ export function Collection({ onPractice }: { onPractice: () => void }) {
       </header>
 
       {preset.map((s) => {
+        const locked = isScenarioLocked(s);
         const stage = clearedStage(s.id);
         const maxStage = Math.max(0, ...s.goals.map((g) => g.stage ?? 0));
         return (
@@ -88,6 +89,12 @@ export function Collection({ onPractice }: { onPractice: () => void }) {
                 </small>
               )}
             </h3>
+            {locked ? (
+              <p className="fine">
+                <span aria-hidden="true">🔒 </span>1단계를 깬 상황이 {s.unlockAfter}개가 되면 열리는 상황이에요. 카드{" "}
+                {s.personalities.length}장이 기다리고 있어요.
+              </p>
+            ) : (
             <ul className="cards">
               {s.personalities.map((p) => (
                 <li key={p.id}>
@@ -95,6 +102,7 @@ export function Collection({ onPractice }: { onPractice: () => void }) {
                 </li>
               ))}
             </ul>
+            )}
           </section>
         );
       })}

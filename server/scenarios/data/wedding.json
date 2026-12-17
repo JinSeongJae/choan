@@ -1,0 +1,89 @@
+{
+  "id": "wedding",
+  "title": "결혼식 비용 나누기",
+  "category": "연인·친구",
+  "userRole": "나",
+  "counterpartRole": "예비 배우자",
+  "relationship": "3년 사귄 연인, 내년 봄 결혼 예정",
+  "unlockOrder": 4,
+  "counterpartSpeech": "연인에게 쓰는 다정한 반말. 서운하면 말끝이 흐려지고 서운함을 내비친다.",
+  "userSpeech": "연인에게 쓰는 편한 반말",
+  "situation": "결혼 준비 중, 상대가 양가 부모님 뜻대로 큰 예식장에서 하자고 합니다. 당신은 작은 결혼식으로 비용을 줄이고 아낀 돈을 신혼집에 쓰고 싶습니다.",
+  "openingLine": "작게 하자고? 우리 부모님 체면도 있는데… 결혼식은 평생 한 번인데 좀 서운하다.",
+  "goalOptions": [
+    {
+      "label": "작은 결혼식으로 하고 아낀 돈은 신혼집에 쓰기",
+      "target": 3,
+      "stage": 1
+    },
+    {
+      "label": "하객 수를 줄인 중간 규모로 정하기",
+      "target": 2
+    }
+  ],
+  "outcomeLadder": [
+    "큰 예식을 고집",
+    "예산 이야기는 해 보자고 함",
+    "하객 수를 줄인 중간 규모로",
+    "작은 결혼식 + 아낀 돈은 신혼집에 쓰기로 합의"
+  ],
+  "hidden": {
+    "ceiling": 3,
+    "initialOffer": 0,
+    "triggers": [
+      {
+        "id": "listen_wish",
+        "description": "상대가 바라는 결혼식의 모습을 먼저 묻고, 꼭 지키고 싶은 것 하나는 살리자고 한다"
+      },
+      {
+        "id": "shared_numbers",
+        "description": "둘의 공동 목표(신혼집, 대출 줄이기 등)를 구체적인 숫자로 보여 준다"
+      },
+      {
+        "id": "honor_parents",
+        "description": "상대 부모님의 마음과 체면을 지켜 드릴 방법을 제안한다 (예: 부모님 지인은 따로 식사 자리로 모시기)"
+      }
+    ],
+    "fears": [
+      "부모님께 실망을 드릴까 봐",
+      "결혼식이 초라해 보일까 봐"
+    ],
+    "redLines": [
+      "예식 아예 안 하기"
+    ],
+    "initialPatience": 75,
+    "initialRelationship": 1,
+    "guardKeywords": [
+      "실망을 드릴까",
+      "초라해 보일까"
+    ],
+    "ladderPhrases": {
+      "2": [
+        "하객을 줄",
+        "하객 수를 줄"
+      ],
+      "3": [
+        "작게 하자",
+        "작은 결혼식으로 하자"
+      ]
+    }
+  },
+  "fallbackLines": {
+    "firm": "음… 그래도 난 좀 서운해.",
+    "softening": "…그렇게 생각했구나. 얘기 더 해 보자.",
+    "conceding": "알았어. {offer}, 그렇게 하자.",
+    "annoyed": "그렇게 말하면 나도 속상해.",
+    "closing": "오늘은 여기까지 얘기하자. {offer}로 하자."
+  },
+  "counterpartProfile": {
+    "ageBand": "30s",
+    "gender": "unspecified",
+    "archetype": "연인"
+  },
+  "personalityOptions": [
+    "face",
+    "jeong",
+    "compare",
+    "nunchi"
+  ]
+}

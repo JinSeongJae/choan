@@ -79,7 +79,17 @@ function expectNoLeak(body: unknown) {
 describe("API: 보안 원칙 - 대화 중 숨은 조건은 브라우저로 나가지 않는다", () => {
   it("상황 목록", async () => {
     const res = await request(app()).get("/api/scenarios").expect(200);
-    expect(res.body).toHaveLength(3);
+    expect(res.body).toHaveLength(7);
+    // 처음부터 열린 기본 3개, 그다음 잠긴 상황이 여는 순서대로
+    expect(res.body.map((s: { id: string; unlockAfter: number | null }) => [s.id, s.unlockAfter])).toEqual([
+      ["salary", null],
+      ["holiday", null],
+      ["noise", null],
+      ["resign", 1],
+      ["loan", 2],
+      ["jeonse", 3],
+      ["wedding", 4],
+    ]);
     expectNoLeak(res.body);
   });
 

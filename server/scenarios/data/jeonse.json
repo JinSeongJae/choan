@@ -1,0 +1,81 @@
+{
+  "id": "jeonse",
+  "title": "전세 보증금 인상 협상",
+  "category": "거래·서비스",
+  "userRole": "세입자",
+  "counterpartRole": "집주인",
+  "relationship": "2년 동안 세 들어 산 집의 집주인",
+  "unlockOrder": 3,
+  "counterpartSpeech": "세입자에게 쓰는 존댓말. 시세 얘기를 자주 꺼내며 물러서지 않으려 한다.",
+  "userSpeech": "집주인에게 쓰는 존댓말",
+  "situation": "전세 만기 두 달 전, 집주인이 보증금을 5천만 원 올려 달라고 연락해 왔습니다. 계약갱신청구권은 지난번에 이미 썼습니다. 이사 갈 형편은 아니지만 그만큼 올리기도 어렵습니다.",
+  "openingLine": "요즘 시세 아시잖아요. 주변은 더 올랐어요. 5천은 올려 주셔야 연장해 드릴 수 있어요.",
+  "goalOptions": [
+    {
+      "label": "인상 폭을 2천만 원으로 줄이기",
+      "target": 3,
+      "stage": 1
+    },
+    {
+      "label": "인상 폭을 3천만 원으로 줄이기",
+      "target": 2
+    }
+  ],
+  "outcomeLadder": [
+    "5천만 원 인상 그대로",
+    "4천만 원 인상으로 조정",
+    "3천만 원 인상으로 조정",
+    "2천만 원 인상으로 조정"
+  ],
+  "hidden": {
+    "ceiling": 3,
+    "initialOffer": 0,
+    "triggers": [
+      {
+        "id": "market_evidence",
+        "description": "근처 같은 평형의 최근 전세 거래가나 시세를 구체적으로 근거로 든다"
+      },
+      {
+        "id": "good_tenant",
+        "description": "2년 동안 집을 깨끗이 쓰고 문제를 일으키지 않은 좋은 세입자였다는 점을 구체적으로 말한다"
+      },
+      {
+        "id": "landlord_benefit",
+        "description": "집주인에게 이득이 되는 조건을 제안한다 (예: 공실 걱정 없이 바로 연장, 자잘한 수리는 직접 하기)"
+      }
+    ],
+    "fears": [
+      "세입자가 나가서 집이 비면 대출 이자를 감당하기 어려울까 봐",
+      "새 세입자를 금방 못 구할까 봐"
+    ],
+    "redLines": [
+      "인상 없이 동결"
+    ],
+    "initialPatience": 65,
+    "initialRelationship": 0,
+    "guardKeywords": [
+      "대출 이자",
+      "못 구할까",
+      "공실이 생기면"
+    ],
+    "ladderPhrases": {}
+  },
+  "fallbackLines": {
+    "firm": "글쎄요, 시세가 있으니 저도 어쩔 수가 없네요.",
+    "softening": "그 얘기는 일리가 있네요. 좀 더 들어 볼게요.",
+    "conceding": "알겠습니다. 그럼 {offer} 정도로 생각해 보죠.",
+    "annoyed": "그렇게 말씀하시면 저도 곤란합니다.",
+    "closing": "오늘은 여기까지 하죠. {offer}로 정리하겠습니다."
+  },
+  "counterpartProfile": {
+    "ageBand": "60s",
+    "gender": "male",
+    "archetype": "집주인"
+  },
+  "personalityOptions": [
+    "compare",
+    "rank",
+    "avoid",
+    "rulebook"
+  ]
+}

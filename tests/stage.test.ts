@@ -287,3 +287,21 @@ describe("도전 단계: API", () => {
     expect(fb.stage).toBeNull();
   });
 });
+
+describe("깰수록 열리는 기본 상황: 1단계를 깰 수 있다", () => {
+  const all = loadScenarios();
+  for (const id of ["resign", "loan", "jeonse", "wedding"]) {
+    const sc = all.get(id)!;
+    const gi = sc.goalOptions.findIndex((g) => g.stage === 1);
+    for (const p of sc.personalityOptions) {
+      it(`${id} × ${p}: 조건을 모두 채우면 목표에 닿고, 조건 없이 관계만으로는 못 닿는다`, () => {
+        const target = sc.goalOptions[gi]!.target;
+        const win = runTurns(initState(sc, target), play(sc.hidden.triggers.map((t) => t.id)), sc, rulesFor(sc, gi, p));
+        expect(win.at(-1)!.state.ended).toBe("agreed");
+        expect(win.at(-1)!.state.offerLevel).toBe(target);
+        const warmOnly = runTurns(initState(sc, target), warmUp(5), sc, rulesFor(sc, gi, p));
+        expect(warmOnly.at(-1)!.state.offerLevel).toBeLessThan(target);
+      });
+    }
+  }
+});

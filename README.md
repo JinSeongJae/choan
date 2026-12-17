@@ -11,7 +11,7 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Gemini](https://img.shields.io/badge/AI-Gemini-8E75B2?logo=googlegemini&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-248%20passed-2ea44f)
+![Tests](https://img.shields.io/badge/tests-288%20passed-2ea44f)
 ![Render](https://img.shields.io/badge/deploy-Render-46E3B7?logo=render&logoColor=white)
 
 <img src="docs/images/intro.jpg" width="23%" alt="첫 화면: 말하기 어려운 대화, 실전 전에 한 번 져 보세요" />
@@ -25,7 +25,7 @@
 
 ## 왜 만들었나
 
-연봉 협상, 명절 불참 통보, 층간소음 항의처럼 **어려운 대화는 실전이 한 번뿐**이에요.
+연봉 협상, 명절 불참 통보, 층간소음 항의처럼 **어려운 대화는 실전이 한 번뿐**이에요. 기본 상황을 깰수록 퇴사 통보, 빌려준 돈 돌려받기, 전세 보증금 협상, 결혼식 비용 나누기가 하나씩 열려요.
 친구는 봐주고, 머릿속 상대는 내 뜻대로 움직이고, 일반 AI 채팅은 금방 설득당해요.
 그리고 실패해도 상대가 속으로 무엇을 원했는지는 끝내 알 수 없어요.
 
@@ -76,7 +76,7 @@
 | AI | Google Gemini (`@google/genai`), `LLM_PROVIDER=anthropic`이면 Claude |
 | 음성 | Google Cloud Text-to-Speech (Chirp 3: HD) |
 | 로그인·기록 | Firebase Authentication (구글), Cloud Firestore |
-| 검증 | zod, vitest (테스트 248개) |
+| 검증 | zod, vitest (테스트 288개) |
 | 배포 | Render (싱가포르), `main`에 푸시하면 자동 배포 |
 
 ## 내 컴퓨터에서 실행

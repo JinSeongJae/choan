@@ -1,0 +1,89 @@
+{
+  "id": "loan",
+  "title": "빌려준 돈 돌려받기",
+  "category": "연인·친구",
+  "userRole": "나",
+  "counterpartRole": "친구",
+  "relationship": "대학 때부터 10년 지낸 친구",
+  "unlockOrder": 2,
+  "counterpartSpeech": "오랜 친구에게 쓰는 편한 반말. 돈 얘기가 나오면 머쓱해하며 말을 돌린다.",
+  "userSpeech": "오랜 친구에게 쓰는 편한 반말 (존댓말도 괜찮음)",
+  "situation": "1년 전 친구에게 300만 원을 빌려주었고 몇 달 안에 갚겠다고 했지만 아직 소식이 없습니다. 카페에서 만나 처음으로 돈 이야기를 꺼낸 상황입니다.",
+  "openingLine": "아… 그 돈? 미안, 요즘 나도 사정이 좀 안 좋아서. 조금만 더 기다려 주면 안 될까?",
+  "goalOptions": [
+    {
+      "label": "갚을 날짜와 금액 정하기",
+      "target": 3,
+      "stage": 1
+    },
+    {
+      "label": "나눠서라도 갚겠다는 약속 받기",
+      "target": 2
+    }
+  ],
+  "outcomeLadder": [
+    "얼버무리며 미루기",
+    "언젠가 갚겠다고만 함",
+    "나눠서 갚겠다고 약속 (날짜는 미정)",
+    "매달 날짜와 금액을 정해 갚기로 합의"
+  ],
+  "hidden": {
+    "ceiling": 3,
+    "initialOffer": 0,
+    "triggers": [
+      {
+        "id": "ask_situation",
+        "description": "친구의 사정을 먼저 묻고, 친구가 갚을 수 있는 범위를 함께 찾으려 한다"
+      },
+      {
+        "id": "specific_plan",
+        "description": "갚을 금액과 날짜를 구체적으로 제안한다 (예: 매달 25일에 50만 원씩)"
+      },
+      {
+        "id": "separate_friendship",
+        "description": "돈 문제와 우정을 분리한다: 친구로 계속 잘 지내고 싶어서 깔끔하게 정리하고 싶다고 말한다"
+      }
+    ],
+    "fears": [
+      "이 일로 친구 사이가 끝날까 봐",
+      "돈 못 갚는 사람으로 소문날까 봐"
+    ],
+    "redLines": [
+      "한 번에 전액 갚기"
+    ],
+    "initialPatience": 70,
+    "initialRelationship": 1,
+    "guardKeywords": [
+      "사이가 끝날",
+      "소문날까"
+    ],
+    "ladderPhrases": {
+      "2": [
+        "나눠서 갚",
+        "조금씩 갚"
+      ],
+      "3": [
+        "매달 갚을게",
+        "그 날짜에 보낼게"
+      ]
+    }
+  },
+  "fallbackLines": {
+    "firm": "아, 그게… 지금 당장은 좀 어려워.",
+    "softening": "…그래, 네 말도 맞지. 얘기해 보자.",
+    "conceding": "알았어. {offer}, 그렇게 할게.",
+    "annoyed": "야, 꼭 그렇게까지 말해야 돼?",
+    "closing": "오늘은 여기까지 하자. {offer}로 할게."
+  },
+  "counterpartProfile": {
+    "ageBand": "30s",
+    "gender": "unspecified",
+    "archetype": "친구"
+  },
+  "personalityOptions": [
+    "avoid",
+    "jeong",
+    "face",
+    "nunchi"
+  ]
+}

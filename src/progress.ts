@@ -40,6 +40,16 @@ export function markCleared(scenarioId: string, stage: number): boolean {
   return true;
 }
 
+/** 1단계 이상을 깬 상황 수 (잠긴 기본 상황을 여는 데 쓴다) */
+export function clearedScenarioCount(): number {
+  return Object.values(loadProgress()).filter((n) => n >= 1).length;
+}
+
+/** 잠긴 기본 상황인가: 1단계를 깬 상황이 unlockAfter개 이상이어야 열린다 */
+export function isScenarioLocked(s: { unlockAfter: number | null }): boolean {
+  return s.unlockAfter !== null && clearedScenarioCount() < s.unlockAfter;
+}
+
 /** 목표가 잠겨 있는가: 도전 단계 n은 n-1단계를 달성해야 열린다. 연습 모드·1단계는 언제나 열려 있다 */
 export function isLocked(scenarioId: string, goal: PublicGoal): boolean {
   if (goal.stage === null || goal.stage <= 1) return false;

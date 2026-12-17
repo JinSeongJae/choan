@@ -1,0 +1,94 @@
+{
+  "id": "resign",
+  "title": "퇴사 통보",
+  "category": "직장",
+  "userRole": "직원",
+  "counterpartRole": "팀장",
+  "relationship": "상사-부하 3년",
+  "unlockOrder": 1,
+  "counterpartSpeech": "3년 함께 일한 부하 직원에게 쓰는 존댓말(~요체). 당황하면 말이 빨라지고 붙잡으려 한다.",
+  "userSpeech": "팀장에게 쓰는 존댓말",
+  "situation": "이직할 회사가 정해져서, 한 달 뒤에 퇴사하겠다고 팀장에게 처음 말하는 자리입니다. 팀은 큰 프로젝트를 진행 중입니다.",
+  "openingLine": "갑자기 퇴사라니요? 지금 프로젝트 한창인 거 알잖아요. 조금만 다시 생각해 봐요.",
+  "goalOptions": [
+    {
+      "label": "원하는 날짜에 퇴사하기로 정하기",
+      "target": 3,
+      "stage": 1
+    },
+    {
+      "label": "퇴사 자체는 받아들여지게 하기",
+      "target": 2
+    }
+  ],
+  "outcomeLadder": [
+    "퇴사를 말리며 붙잡기",
+    "위에 보고는 하겠다며 보류",
+    "퇴사는 받아들이지만 날짜는 회사 사정대로",
+    "원하는 날짜에 퇴사하기로 합의"
+  ],
+  "hidden": {
+    "ceiling": 3,
+    "initialOffer": 0,
+    "triggers": [
+      {
+        "id": "firm_decision",
+        "description": "퇴사 결정이 이미 내려졌다는 것을 흔들림 없이, 짧고 분명하게 말한다 (붙잡는 말에 이유를 길게 늘어놓지 않는다)"
+      },
+      {
+        "id": "handover_plan",
+        "description": "인수인계 계획을 구체적으로 제시한다 (예: 2주 동안 문서 정리, 후임 교육, 맡은 일의 마감 일정)"
+      },
+      {
+        "id": "respect_team",
+        "description": "함께 일한 것에 대한 감사와, 팀이 곤란해지는 팀장의 입장을 먼저 인정한다"
+      }
+    ],
+    "fears": [
+      "팀 일정이 무너져 윗선에 책임을 추궁받을까 봐",
+      "다른 팀원들도 줄줄이 나갈까 봐"
+    ],
+    "redLines": [
+      "다음 주 바로 퇴사"
+    ],
+    "initialPatience": 70,
+    "initialRelationship": 0,
+    "guardKeywords": [
+      "책임을 추궁",
+      "추궁받을까",
+      "줄줄이"
+    ],
+    "ladderPhrases": {
+      "1": [
+        "위에 보고는",
+        "일단 보고는 할게요"
+      ],
+      "2": [
+        "날짜는 회사",
+        "후임 구할 때까지는"
+      ],
+      "3": [
+        "그 날짜로 하죠",
+        "원하는 날짜로"
+      ]
+    }
+  },
+  "fallbackLines": {
+    "firm": "음, 갑자기 이러면 저도 곤란해요. 조금만 더 얘기해 봐요.",
+    "softening": "그렇게까지 생각했다니… 얘기는 더 들어 볼게요.",
+    "conceding": "알겠어요. 그럼 {offer}, 그렇게 정리해 보죠.",
+    "annoyed": "그렇게 일방적으로 말하면 저도 기분이 좋지 않네요.",
+    "closing": "오늘은 여기까지 하죠. {offer}로 정리할게요."
+  },
+  "counterpartProfile": {
+    "ageBand": "40s",
+    "gender": "unspecified",
+    "archetype": "직장 상사"
+  },
+  "personalityOptions": [
+    "rank",
+    "lecture",
+    "jeong",
+    "avoid"
+  ]
+}
