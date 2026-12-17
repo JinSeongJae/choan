@@ -17,3 +17,5 @@ export const eun = (w: string) => `${w}${jongseong(w) ? "은" : "는"}`;
 export const eul = (w: string) => `${w}${jongseong(w) ? "을" : "를"}`;
 /** 이/가 */
 export const ga = (w: string) => `${w}${jongseong(w) ? "이" : "가"}`;
+/** 와/과 */
+export const wa = (w: string) => `${w}${jongseong(w) ? "과" : "와"}`;

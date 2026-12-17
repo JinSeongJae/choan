@@ -4,18 +4,21 @@ import { Intro } from "./screens/Intro";
 import { Setup } from "./screens/Setup";
 import { Chat } from "./screens/Chat";
 import { Result } from "./screens/Result";
+import { Collection } from "./screens/Collection";
 import { api } from "./api";
 
 type Screen =
   | { name: "intro" }
   | { name: "setup" }
   | { name: "chat"; session: SessionView; hint?: Moment }
-  | { name: "result"; session: SessionView };
+  | { name: "result"; session: SessionView }
+  | { name: "collection" };
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: "intro" });
   const toIntro = () => setScreen({ name: "intro" });
   const toSetup = () => setScreen({ name: "setup" });
+  const toCollection = () => setScreen({ name: "collection" });
 
   async function nextStage(session: SessionView, goalIndex: number) {
     const view = await api.start({
@@ -39,6 +42,11 @@ export function App() {
             어려운 대화 리허설
           </button>
         </h1>
+        {screen.name !== "collection" && screen.name !== "chat" && (
+          <button type="button" className="header-link" onClick={toCollection}>
+            <span aria-hidden="true">📖 </span>도감
+          </button>
+        )}
       </header>
       <main className="app-main">
         {screen.name === "intro" && <Intro onStart={toSetup} />}
@@ -61,8 +69,10 @@ export function App() {
             onRestart={toSetup}
             onRetry={(m) => retry(screen.session, m)}
             onNextStage={(g) => nextStage(screen.session, g)}
+            onOpenCollection={toCollection}
           />
         )}
+        {screen.name === "collection" && <Collection onPractice={toSetup} />}
       </main>
     </div>
   );

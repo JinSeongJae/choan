@@ -1438,3 +1438,124 @@ html.snap {
 .stage-card .primary {
   width: 100%;
 }
+
+/* ---------- 속마음 도감 ---------- */
+.header-link {
+  margin-left: auto;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--soft);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+.header-link:hover {
+  background: var(--soft-2);
+}
+.collection {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.collection-head h2 {
+  margin: 8px 0 4px;
+  font-size: 1.55rem;
+}
+.collection-count {
+  margin: 0 0 8px;
+  color: var(--sub);
+}
+.collection-count strong {
+  color: var(--brand);
+  font-size: 1.3rem;
+}
+.collection-head .fine {
+  margin-top: 10px;
+}
+.collection-group h3 {
+  margin: 0 0 10px;
+  font-size: 1.1rem;
+}
+.stage-progress {
+  color: var(--muted);
+  font-weight: 600;
+  font-size: 0.88rem;
+}
+.cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.ccard {
+  border-radius: 14px;
+  background: var(--brand-soft);
+}
+.ccard > summary,
+.ccard.locked {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 14px 16px;
+}
+.ccard.locked {
+  background: #fff;
+  border: 2px dashed var(--line);
+  color: var(--muted);
+}
+.ccard.locked small {
+  display: block;
+}
+.ccard-icon {
+  flex: none;
+  font-size: 1.4rem;
+}
+.ccard-title {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.ccard-title small {
+  color: var(--sub);
+}
+.ccard-body {
+  padding: 0 16px 16px;
+}
+.ccard-body .label {
+  margin: 12px 0 6px;
+  color: var(--sub);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+.thoughts.static li {
+  animation: none;
+}
+.inner-lines {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--sub);
+  font-style: italic;
+}
+.collection-note {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: var(--soft);
+  color: var(--sub);
+  text-align: center;
+}
+.collection-note button {
+  margin-left: 6px;
+  border: 0;
+  background: none;
+  color: var(--brand-dark);
+  font-weight: 700;
+  text-decoration: underline;
+  cursor: pointer;
+}

@@ -4,6 +4,8 @@ import type { AttemptSummary, FeedbackReport, Moment, SessionView } from "../../
 import { api } from "../api";
 import { eul, eun } from "../../shared/josa";
 import { markCleared } from "../progress";
+import { saveReport } from "../collection";
+import type { CardChange } from "../../shared/collection";
 
 const TONE_ICON: Record<FeedbackReport["headlineTone"], string> = {
   win_keep: "🌟",
@@ -57,6 +59,25 @@ function Compare({ attempts }: { attempts: AttemptSummary[] }) {
         {relDelta === 0 ? "그대로" : `${signed(relDelta)} ${relDelta > 0 ? "좋아졌어요" : "나빠졌어요"}`}
       </p>
     </section>
+  );
+}
+
+function CardNote({ change, onOpen }: { change: CardChange; onOpen: () => void }) {
+  const added = change.newFears + change.newConditions;
+  const text = change.isNew
+    ? "속마음 도감에 새 카드가 열렸어요"
+    : added > 0
+      ? `도감 카드에 새로 알게 된 내용 ${added}개가 더해졌어요`
+      : null;
+  if (!text) return null;
+  return (
+    <p className="collection-note">
+      <span aria-hidden="true">📖 </span>
+      {text}
+      <button type="button" onClick={onOpen}>
+        도감 보기
+      </button>
+    </p>
   );
 }
 
@@ -122,6 +143,7 @@ export function Result({
   onRestart,
   onRetry,
   onNextStage,
+  onOpenCollection,
 }: {
   session: SessionView;
   onRestart: () => void;
@@ -129,12 +151,16 @@ export function Result({
   onRetry: (moment: Moment) => Promise<void>;
   /** 같은 상황·성격으로 다음 도전 단계 시작 */
   onNextStage: (goalIndex: number) => Promise<void>;
+  onOpenCollection: () => void;
 }) {
   const [report, setReport] = useState<FeedbackReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState<number | null>(null);
   const [retryError, setRetryError] = useState<string | null>(null);
   const [newlyOpened, setNewlyOpened] = useState(false);
+  const [cardChange, setCardChange] = useState<CardChange | null>(null);
+  /** 이 시도의 결과를 이미 기록했는가 (결과를 두 번 받아도 한 번만 기록·판정한다) */
+  const recorded = useRef<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   async function retry(m: Moment) {
@@ -159,10 +185,16 @@ export function Result({
   useEffect(() => {
     if (report) headingRef.current?.focus();
   }, [report]);
-  // 단계를 달성했으면 브라우저 기록에 남긴다 (처음 달성이면 "열렸어요"로 알린다)
+  // 결과를 브라우저 기록에 남긴다: 단계 달성(처음이면 "열렸어요"), 공개된 속마음은 도감에.
+  // 시도마다 한 번만 한다. 결과를 두 번 받으면(개발 모드 등) 두 번째 기록이 "이미 열림"으로 덮어쓰기 때문.
   useEffect(() => {
-    if (report?.stage?.cleared) setNewlyOpened(markCleared(session.scenario.id, report.stage.stage));
-  }, [report, session.scenario.id]);
+    const key = `${session.sessionId}-${session.attempt}`;
+    if (!report || recorded.current === key) return;
+    recorded.current = key;
+    if (report.stage?.cleared) setNewlyOpened(markCleared(session.scenario.id, report.stage.stage));
+    // 직접 만든 상황은 도감에 담지 않는다
+    if (!session.scenario.custom) setCardChange(saveReport(session.scenario.id, session.personality.id, report));
+  }, [report, session]);
 
   if (!report) {
     return error ? (
@@ -248,6 +280,8 @@ export function Result({
           </p>
         )}
       </section>
+
+      {cardChange && <CardNote change={cardChange} onOpen={onOpenCollection} />}
 
       <p className="summary">{report.summary}</p>
 
