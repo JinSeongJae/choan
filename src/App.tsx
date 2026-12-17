@@ -5,6 +5,8 @@ import { Setup } from "./screens/Setup";
 import { Chat } from "./screens/Chat";
 import { Result } from "./screens/Result";
 import { Collection } from "./screens/Collection";
+import { Account } from "./screens/Account";
+import { useAccount } from "./account";
 import { api } from "./api";
 import { setSoundPrefs, useSoundPrefs } from "./sound";
 import { sceneFor, useMusic } from "./music";
@@ -14,14 +16,17 @@ type Screen =
   | { name: "setup" }
   | { name: "chat"; session: SessionView; hint?: Moment }
   | { name: "result"; session: SessionView }
-  | { name: "collection" };
+  | { name: "collection" }
+  | { name: "account" };
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: "intro" });
   const toIntro = () => setScreen({ name: "intro" });
   const toSetup = () => setScreen({ name: "setup" });
   const toCollection = () => setScreen({ name: "collection" });
+  const toAccount = () => setScreen({ name: "account" });
   const sound = useSoundPrefs();
+  const account = useAccount();
   useMusic(sceneFor(screen.name));
 
   async function nextStage(session: SessionView, goalIndex: number) {
@@ -62,6 +67,19 @@ export function App() {
               <span aria-hidden="true">📖 </span>도감
             </button>
           )}
+          {screen.name !== "chat" &&
+            screen.name !== "account" &&
+            (account.status === "signedOut" || account.status === "signedIn") && (
+              <button
+                type="button"
+                className="header-link"
+                onClick={toAccount}
+                aria-label={account.status === "signedIn" ? "내 계정" : undefined}
+                title={account.status === "signedIn" ? "내 계정" : undefined}
+              >
+                {account.status === "signedIn" ? <span aria-hidden="true">👤</span> : "로그인"}
+              </button>
+            )}
         </div>
       </header>
       <main className="app-main">
@@ -88,7 +106,8 @@ export function App() {
             onOpenCollection={toCollection}
           />
         )}
-        {screen.name === "collection" && <Collection onPractice={toSetup} />}
+        {screen.name === "collection" && <Collection key={account.recordsVersion} onPractice={toSetup} />}
+        {screen.name === "account" && <Account onDone={toIntro} />}
       </main>
     </div>
   );

@@ -7,6 +7,7 @@ import { markCleared } from "../progress";
 import { saveReport } from "../collection";
 import type { CardChange } from "../../shared/collection";
 import { playEffect, playSting, stingFor } from "../music";
+import { saveToAccount } from "../account";
 
 const TONE_ICON: Record<FeedbackReport["headlineTone"], string> = {
   win_keep: "🌟",
@@ -198,6 +199,8 @@ export function Result({
     // 직접 만든 상황은 도감에 담지 않는다
     const change = session.scenario.custom ? null : saveReport(session.scenario.id, session.personality.id, report);
     setCardChange(change);
+    // 로그인해 있으면 계정에도 저장한다
+    if (opened || change) saveToAccount();
     // 결과 알림음 → (새로 열렸으면) 해금 효과음 → (새 카드면) 도감 효과음
     playSting(stingFor(report.headlineTone));
     // (효과가 다시 실행돼도 위에서 걸러지므로 예약은 화면을 떠날 때만 지운다)

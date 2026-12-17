@@ -1,0 +1,217 @@
+// 로그인(구글, Firebase)과 계정에 기록 저장.
+// - 서버(/api/config)에 Firebase 설정이 없으면 로그인 기능 자체가 꺼진다 (버튼이 안 나온다)
+// - Firebase 코드는 설정이 있을 때만 불러온다 (첫 화면을 무겁게 하지 않게)
+// - 기록은 언제나 브라우저에 먼저 쓴다. 로그인해 있으면 계정 기록(Firestore users/{uid})과 합쳐서 양쪽에 저장한다
+// - 계정에 담는 것: 도전 단계, 속마음 도감 (대화 내용·사용자 발언은 담지 않는다)
+// - 로그아웃하면 이 브라우저의 기록을 지운다 (공용 컴퓨터에서 다음 사람이 보지 않게). 기록은 계정에 남아 있다
+// - 회원 탈퇴하면 계정 기록과 계정을 지운다
+
+import { useSyncExternalStore } from "react";
+import type { User } from "firebase/auth";
+import type { ClientConfig } from "../shared/types";
+import { isEmpty, mergeRecords, parseRecords, RECORDS_VERSION, type Records } from "../shared/records";
+import { loadProgress, storeProgress } from "./progress";
+import { loadCollection, storeCollection } from "./collection";
+
+export type AccountStatus = "off" | "loading" | "signedOut" | "signedIn";
+
+export interface AccountState {
+  status: AccountStatus;
+  name: string | null;
+  email: string | null;
+  /** 저장 중 */
+  busy: boolean;
+  /** 사용자에게 보여 줄 마지막 오류 */
+  error: string | null;
+  /** 기록이 계정과 합쳐질 때마다 늘어난다 (화면이 기록을 다시 읽게) */
+  recordsVersion: number;
+}
+
+let state: AccountState = {
+  status: "loading",
+  name: null,
+  email: null,
+  busy: false,
+  error: null,
+  recordsVersion: 0,
+};
+const listeners = new Set<() => void>();
+function set(patch: Partial<AccountState>) {
+  state = { ...state, ...patch };
+  listeners.forEach((l) => l());
+}
+
+export function useAccount(): AccountState {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => state,
+  );
+}
+
+// ── Firebase (설정이 있을 때만 불러온다) ─────────────────────
+
+type AuthMod = typeof import("firebase/auth");
+type StoreMod = typeof import("firebase/firestore");
+let fb: {
+  app: import("firebase/app").FirebaseApp;
+  auth: ReturnType<AuthMod["getAuth"]>;
+  A: AuthMod;
+} | null = null;
+
+/** Firestore는 크다(약 580KB). 로그인한 사람만 필요할 때 불러온다 */
+let store: Promise<{ db: ReturnType<StoreMod["getFirestore"]>; F: StoreMod }> | null = null;
+function getStore() {
+  store ??= import("firebase/firestore").then((F) => ({ F, db: F.getFirestore(fb!.app) }));
+  return store;
+}
+
+function localRecords(): Records {
+  return { progress: loadProgress(), collection: loadCollection() };
+}
+
+function storeLocal(r: Records) {
+  storeProgress(r.progress);
+  storeCollection(r.collection);
+}
+
+function clearLocal() {
+  storeLocal({ progress: {}, collection: {} });
+  set({ recordsVersion: state.recordsVersion + 1 });
+}
+
+function message(e: unknown): string {
+  const code = (e as { code?: string })?.code ?? "";
+  if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") return "로그인을 취소했어요.";
+  if (code === "auth/popup-blocked") return "브라우저가 로그인 창을 막았어요. 팝업을 허용하고 다시 눌러 주세요.";
+  if (code === "auth/unauthorized-domain") return "이 주소에서는 아직 로그인을 쓸 수 없어요. (관리자: Firebase 승인된 도메인에 추가 필요)";
+  if (code === "auth/network-request-failed" || code === "unavailable") return "인터넷 연결을 확인해 주세요.";
+  if (code === "permission-denied") return "계정 기록에 접근하지 못했어요. 다시 로그인해 주세요.";
+  return "문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.";
+}
+
+async function userDoc(uid: string) {
+  const { F, db } = await getStore();
+  return F.doc(db, "users", uid);
+}
+
+/** 계정 기록을 읽어 브라우저 기록과 합치고, 합친 기록을 양쪽에 저장한다 */
+async function syncWith(user: User) {
+  const { F } = await getStore();
+  const ref = await userDoc(user.uid);
+  const snap = await F.getDoc(ref);
+  const remote = parseRecords(snap.exists() ? snap.data() : {});
+  const merged = mergeRecords(remote, localRecords());
+  storeLocal(merged);
+  // 계정 기록에 더할 게 없으면 쓰지 않는다 (무료 한도: 하루 쓰기 2만 번)
+  const changed = JSON.stringify(merged) !== JSON.stringify(remote);
+  if (!isEmpty(merged) && (changed || !snap.exists())) {
+    await F.setDoc(ref, {
+      v: RECORDS_VERSION,
+      progress: merged.progress,
+      collection: merged.collection,
+      updatedAt: F.serverTimestamp(),
+    });
+  }
+  set({ recordsVersion: state.recordsVersion + 1 });
+}
+
+async function init() {
+  let config: ClientConfig;
+  try {
+    const res = await fetch("/api/config");
+    config = (await res.json()) as ClientConfig;
+  } catch {
+    set({ status: "off" });
+    return;
+  }
+  if (!config.firebase) {
+    set({ status: "off" });
+    return;
+  }
+  try {
+    const [{ initializeApp }, A] = await Promise.all([import("firebase/app"), import("firebase/auth")]);
+    const app = initializeApp(config.firebase);
+    fb = { app, auth: A.getAuth(app), A };
+  } catch {
+    set({ status: "off" });
+    return;
+  }
+  fb.A.onAuthStateChanged(fb.auth, (user) => {
+    if (!user) {
+      set({ status: "signedOut", name: null, email: null });
+      return;
+    }
+    set({ status: "signedIn", name: user.displayName, email: user.email, busy: true, error: null });
+    syncWith(user)
+      .catch((e: unknown) => set({ error: message(e) }))
+      .finally(() => set({ busy: false }));
+  });
+}
+
+if (typeof window !== "undefined") void init();
+
+// ── 화면에서 부르는 것 ──────────────────────────────────────
+
+/** 구글 로그인 (버튼을 누를 때 바로 불러야 팝업이 막히지 않는다) */
+export async function signIn() {
+  if (!fb) return;
+  set({ error: null });
+  try {
+    const provider = new fb.A.GoogleAuthProvider();
+    provider.setCustomParameters({ prompt: "select_account" });
+    await fb.A.signInWithPopup(fb.auth, provider);
+    // 이후는 onAuthStateChanged가 기록을 합친다
+  } catch (e) {
+    set({ error: message(e) });
+  }
+}
+
+export async function signOut() {
+  if (!fb) return;
+  set({ error: null });
+  try {
+    await fb.A.signOut(fb.auth);
+    clearLocal();
+  } catch (e) {
+    set({ error: message(e) });
+  }
+}
+
+/** 결과를 기록한 뒤 부른다. 로그인해 있지 않으면 아무것도 하지 않는다 */
+export function saveToAccount() {
+  const user = fb?.auth.currentUser;
+  if (!user) return;
+  set({ busy: true });
+  syncWith(user)
+    .catch((e: unknown) => set({ error: message(e) }))
+    .finally(() => set({ busy: false }));
+}
+
+/**
+ * 회원 탈퇴. 순서가 중요하다:
+ * 1) 구글 확인을 한 번 더 받는다 (계정 삭제는 최근 로그인이 필요하다. 버튼을 누를 때 바로 띄워야 팝업이 안 막힌다)
+ * 2) 계정 기록을 지운다 (계정을 먼저 지우면 보안 규칙상 기록을 지울 수 없게 된다)
+ * 3) 계정을 지운다 → 4) 이 브라우저의 기록도 지운다
+ * 성공하면 true
+ */
+export async function deleteAccount(): Promise<boolean> {
+  const user = fb?.auth.currentUser;
+  if (!fb || !user) return false;
+  set({ busy: true, error: null });
+  try {
+    await fb.A.reauthenticateWithPopup(user, new fb.A.GoogleAuthProvider());
+    const { F } = await getStore();
+    await F.deleteDoc(await userDoc(user.uid));
+    await fb.A.deleteUser(user);
+    clearLocal();
+    return true;
+  } catch (e) {
+    set({ error: message(e) });
+    return false;
+  } finally {
+    set({ busy: false });
+  }
+}

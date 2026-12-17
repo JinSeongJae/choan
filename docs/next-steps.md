@@ -97,17 +97,22 @@
 | 로그인 전 기록 | 브라우저에 저장. 로그인하면 계정으로 옮긴다 |
 
 **직접 하실 일**
-1. Firebase 콘솔에서 프로젝트 만들기
-2. Authentication에서 구글 로그인 켜기
-3. Firestore 데이터베이스 만들기
-4. 설정값을 `.env`와 Render 설정에 직접 넣기 (채팅에 붙여 넣지 않기)
+1. [Firebase 콘솔](https://console.firebase.google.com)에서 프로젝트 만들기 (Google 애널리틱스는 꺼도 됨)
+2. Authentication → 로그인 방법 → **Google** 사용 설정
+3. Authentication → 설정 → 승인된 도메인에 `tough-talk-rehearsal.onrender.com` 추가 (`localhost`는 기본으로 있음)
+4. Firestore Database 만들기 (위치: `asia-northeast3` 서울, **프로덕션 모드**) → 규칙 탭에 저장소의 `firestore.rules` 내용을 붙여 넣고 게시
+5. 프로젝트 설정 → 내 앱 → 웹 앱(`</>`) 추가 → 나오는 `firebaseConfig`의 `apiKey`, `authDomain`, `projectId`, `appId`를 `.env`와 Render의 `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID`에 넣기 (채팅에 붙여 넣지 않기)
+6. `public/privacy.html`의 운영자 이름·연락처 채우기
 
-**만들 것**
-- 로그인·로그아웃 버튼, 기록 저장·불러오기
-- 보안 규칙: 내 기록만 읽고 쓸 수 있게
-- 회원 탈퇴 시 기록 삭제
-- 개인정보처리방침 초안 (이메일을 받게 되므로)
-- 코드는 Firebase 공식 문서를 확인하며 작성한다
+**만든 것** (설정값이 없으면 로그인 기능이 꺼져서 지금 배포해도 사이트는 그대로)
+- [x] 서버 `/api/config`가 Firebase 설정을 내려준다 → Render에서 값만 넣으면 다시 빌드할 필요 없음
+- [x] 위쪽 막대 "로그인"(로그인 후 👤) → 내 계정 화면: 구글 로그인, 로그아웃, 회원 탈퇴(구글 확인 → 기록 삭제 → 계정 삭제), 개인정보처리방침 링크
+- [x] 기록: 언제나 브라우저에 먼저 쓰고, 로그인해 있으면 계정 기록(Firestore `users/{uid}`)과 합쳐 양쪽에 저장. 합칠 때 잃는 것 없음 (`shared/records.ts`, 테스트 있음). 바뀐 게 없으면 쓰지 않음
+- [x] 로그아웃하면 이 브라우저의 기록을 지운다 (공용 컴퓨터 대비, 기록은 계정에 남음)
+- [x] 보안 규칙 `firestore.rules`: 내 문서만 읽기·쓰기·삭제, 정해진 항목만
+- [x] Firebase 코드는 설정이 있을 때만, Firestore(약 580KB)는 로그인한 뒤에만 불러온다
+- [x] 개인정보처리방침 초안 `public/privacy.html` (전문가 검토 전)
+- [ ] 실제 Firebase 프로젝트로 로그인 → 기록 합치기 → 다른 브라우저에서 불러오기 → 탈퇴까지 확인
 
 ## 작업 순서
 

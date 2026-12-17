@@ -1581,3 +1581,45 @@ html.snap {
   text-decoration: underline;
   cursor: pointer;
 }
+
+/* ---------- 내 계정 ---------- */
+.account {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 560px;
+  margin: 0 auto;
+  width: 100%;
+}
+.account h2 {
+  margin: 8px 0 0;
+  font-size: 1.55rem;
+}
+.account .card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+}
+.account .card p {
+  margin: 0;
+}
+.account .muted {
+  color: var(--sub);
+}
+.account .small {
+  font-size: 0.88rem;
+}
+.account .danger-zone h3 {
+  margin: 0;
+}
+.primary.danger {
+  background: var(--no);
+}
+.primary.danger:hover:not(:disabled) {
+  background: #b01a28;
+}
+.account button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}

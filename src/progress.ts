@@ -1,30 +1,31 @@
-// 도전 단계 기록 (브라우저에만 저장). 대화 내용은 저장하지 않고, 상황별로 달성한 가장 높은 단계 번호만 남긴다.
-// 나중에 로그인하면 이 기록을 계정으로 옮긴다.
+// 도전 단계 기록 (브라우저에 저장). 대화 내용은 저장하지 않고, 상황별로 달성한 가장 높은 단계 번호만 남긴다.
+// 로그인하면 계정 기록과 합쳐서 함께 저장한다 (account.ts).
 
 import type { PublicGoal } from "../shared/types";
+import { parseProgress, type Progress } from "../shared/records";
 
 const KEY = "ttr.progress.v1";
 
-type Progress = Record<string, number>;
-
-function read(): Progress {
+export function loadProgress(): Progress {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as unknown;
-    if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
-    const out: Progress = {};
-    for (const [k, v] of Object.entries(raw)) {
-      if (typeof v === "number" && Number.isInteger(v) && v > 0) out[k] = v;
-    }
-    return out;
+    return parseProgress(JSON.parse(localStorage.getItem(KEY) ?? "{}"));
   } catch {
     // 저장소를 못 쓰는 브라우저(사생활 보호 모드 등)에서는 기록 없이 동작한다
     return {};
   }
 }
 
+export function storeProgress(p: Progress) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(p));
+  } catch {
+    // 저장에 실패해도 이번 화면에서는 그대로 보여 준다
+  }
+}
+
 /** 이 상황에서 달성한 가장 높은 단계 (없으면 0) */
 export function clearedStage(scenarioId: string): number {
-  return read()[scenarioId] ?? 0;
+  return loadProgress()[scenarioId] ?? 0;
 }
 
 /**
@@ -32,14 +33,10 @@ export function clearedStage(scenarioId: string): number {
  * 이번에 처음으로 기록이 올라갔으면 true (= 다음 단계가 새로 열렸다)
  */
 export function markCleared(scenarioId: string, stage: number): boolean {
-  const p = read();
+  const p = loadProgress();
   if ((p[scenarioId] ?? 0) >= stage) return false;
   p[scenarioId] = stage;
-  try {
-    localStorage.setItem(KEY, JSON.stringify(p));
-  } catch {
-    // 저장에 실패해도 이번 화면에서는 열린 것으로 보여 준다
-  }
+  storeProgress(p);
   return true;
 }
 

@@ -1,7 +1,15 @@
 import express, { type NextFunction, type Request, type Response } from "express";
 import { z } from "zod";
 import { PERSONALITY_IDS } from "../shared/personalities";
-import type { ApiErrorBody, ChatLine, CustomScenarioResponse, TurnResponse } from "../shared/types";
+import type {
+  ApiErrorBody,
+  ChatLine,
+  ClientConfig,
+  CustomScenarioResponse,
+  FirebaseWebConfig,
+  TurnResponse,
+} from "../shared/types";
+import { firebaseConfigFromEnv } from "./firebase";
 import { initState, step } from "./engine/engine";
 import { resolveRules } from "./engine/rules";
 import { loadScenarios } from "./scenarios/loader";
@@ -33,6 +41,8 @@ export interface AppDeps {
   limiter: RateLimiter;
   /** 상대 대사 음성 합성 (없으면 음성 기능을 끈다) */
   synthesize: Synthesizer | null;
+  /** 로그인(Firebase) 설정 (없으면 로그인 기능을 끈다) */
+  firebase: FirebaseWebConfig | null;
 }
 
 export const MAX_UTTERANCE = 500;
@@ -82,6 +92,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     customScenarios: new CustomScenarioStore(),
     limiter: new RateLimiter(limitsFromEnv()),
     synthesize: ttsEnabled() ? googleSynthesize : null,
+    firebase: firebaseConfigFromEnv(),
     ...partial,
   };
   const view = (s: Session) => sessionView(s, deps.synthesize !== null);
@@ -94,6 +105,11 @@ export function createApp(partial: Partial<AppDeps> = {}) {
 
   app.get("/api/health", (_req, res) => {
     res.json({ ok: true });
+  });
+
+  app.get("/api/config", (_req, res) => {
+    const body: ClientConfig = { firebase: deps.firebase };
+    res.json(body);
   });
 
   app.get("/api/scenarios", (_req, res) => {

@@ -214,3 +214,16 @@ export interface FeedbackReport {
 export interface ApiErrorBody {
   error: string;
 }
+
+/** 브라우저용 Firebase 설정값 (비밀 아님). 서버에 값이 없으면 로그인 기능이 꺼진다 */
+export interface FirebaseWebConfig {
+  apiKey: string;
+  authDomain: string;
+  projectId: string;
+  appId: string;
+}
+
+/** GET /api/config: 화면이 켜질 때 한 번 받는 설정 */
+export interface ClientConfig {
+  firebase: FirebaseWebConfig | null;
+}

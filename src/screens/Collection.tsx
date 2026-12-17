@@ -5,12 +5,14 @@ import { wa } from "../../shared/josa";
 import { api } from "../api";
 import { loadCollection } from "../collection";
 import { clearedStage } from "../progress";
+import { useAccount } from "../account";
 
 /** 속마음 도감: 상황 × 상대 성격마다 카드 한 장. 대화를 끝내야 열린다 */
 export function Collection({ onPractice }: { onPractice: () => void }) {
   const [scenarios, setScenarios] = useState<PublicScenario[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [cards] = useState(loadCollection);
+  const account = useAccount();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
@@ -64,7 +66,11 @@ export function Collection({ onPractice }: { onPractice: () => void }) {
         </div>
         <p className="fine">
           대화를 끝내면 그 상대의 속마음 카드가 열려요. 단계를 올라갈수록 새로 알게 된 조건이 카드에 더해져요.
-          기록은 이 브라우저에만 저장돼요.
+          {account.status === "signedIn"
+            ? "기록은 내 계정에 저장돼요."
+            : account.status === "signedOut"
+              ? "기록은 이 브라우저에 저장돼요. 로그인하면 다른 기기에서도 이어서 볼 수 있어요."
+              : "기록은 이 브라우저에 저장돼요."}
         </p>
       </header>
 

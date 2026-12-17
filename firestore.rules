@@ -1,0 +1,29 @@
+rules_version = '2';
+
+// 어려운 대화 리허설 — Firestore 보안 규칙
+// Firebase 콘솔 → Firestore Database → 규칙 탭에 이 내용을 그대로 붙여 넣고 "게시"한다.
+// - 로그인한 사람은 자기 문서(users/{내 uid})만 읽고, 쓰고, 지울 수 있다
+// - 문서에는 정해진 항목(v, progress, collection, updatedAt)만 넣을 수 있다
+// - 그 밖의 모든 곳은 아무도 읽고 쓸 수 없다
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      function isMe() {
+        return request.auth != null && request.auth.uid == uid;
+      }
+      allow read, delete: if isMe();
+      allow create, update: if isMe()
+        && request.resource.data.keys().hasOnly(['v', 'progress', 'collection', 'updatedAt'])
+        && request.resource.data.v is int
+        && request.resource.data.progress is map
+        && request.resource.data.progress.size() <= 100
+        && request.resource.data.collection is map
+        && request.resource.data.collection.size() <= 300
+        && request.resource.data.updatedAt == request.time;
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,4 +1,4 @@
-// 속마음 도감 저장 (브라우저에만). 합치는 규칙은 shared/collection.ts에 있다.
+// 속마음 도감 저장 (브라우저). 더하는 규칙은 shared/collection.ts, 계정 기록과 합치는 규칙은 shared/records.ts에 있다.
 
 import type { FeedbackReport } from "../shared/types";
 import { addReport, parseCollection, type CardChange, type Collection } from "../shared/collection";
@@ -10,6 +10,14 @@ export function loadCollection(): Collection {
     return parseCollection(JSON.parse(localStorage.getItem(KEY) ?? "{}"));
   } catch {
     return {};
+  }
+}
+
+export function storeCollection(c: Collection) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(c));
+  } catch {
+    // 저장소를 못 쓰는 브라우저에서는 이번 화면에서만 보인다
   }
 }
 

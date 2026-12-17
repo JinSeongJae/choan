@@ -1,0 +1,109 @@
+import { useState } from "react";
+import { deleteAccount, signIn, signOut, useAccount } from "../account";
+
+/** 내 계정: 로그인 · 무엇을 저장하는지 · 로그아웃 · 회원 탈퇴 */
+export function Account({ onDone }: { onDone: () => void }) {
+  const acc = useAccount();
+  const [confirming, setConfirming] = useState(false);
+  const [deleted, setDeleted] = useState(false);
+
+  if (deleted) {
+    return (
+      <section className="account card" aria-labelledby="account-title">
+        <h2 id="account-title">탈퇴했어요</h2>
+        <p>계정과 저장된 기록을 모두 지웠어요. 그동안 연습해 주셔서 고마워요.</p>
+        <button type="button" className="primary" onClick={onDone}>
+          처음으로
+        </button>
+      </section>
+    );
+  }
+
+  return (
+    <section className="account" aria-labelledby="account-title">
+      <h2 id="account-title">내 계정</h2>
+
+      {acc.status === "off" && <p>지금은 로그인을 쓸 수 없어요. 기록은 이 브라우저에 저장돼요.</p>}
+      {acc.status === "loading" && <p aria-busy="true">확인하는 중…</p>}
+
+      {acc.status === "signedOut" && (
+        <div className="card">
+          <p>
+            로그인하면 <strong>도전 단계</strong>와 <strong>속마음 도감</strong>이 계정에 저장돼요. 다른 기기에서도 이어서 할 수
+            있어요.
+          </p>
+          <p className="muted">대화 내용(내가 한 말)은 저장하지 않아요. 지금 이 브라우저의 기록은 로그인하면 계정으로 합쳐져요.</p>
+          <button type="button" className="primary" onClick={() => void signIn()}>
+            구글로 로그인
+          </button>
+        </div>
+      )}
+
+      {acc.status === "signedIn" && (
+        <>
+          <div className="card">
+            <p>
+              <strong>{acc.name ?? "로그인됨"}</strong>
+              {acc.email && <span className="muted"> · {acc.email}</span>}
+            </p>
+            <p className="muted" aria-live="polite">
+              {acc.busy ? "기록을 저장하는 중…" : "도전 단계와 속마음 도감이 계정에 저장돼요."}
+            </p>
+            <button type="button" className="secondary" onClick={() => void signOut()} disabled={acc.busy}>
+              로그아웃
+            </button>
+            <p className="muted small">로그아웃하면 이 브라우저에서는 기록이 지워져요. 다시 로그인하면 돌아와요.</p>
+          </div>
+
+          <div className="card danger-zone">
+            <h3>회원 탈퇴</h3>
+            {!confirming ? (
+              <>
+                <p className="muted">계정과 저장된 기록(도전 단계, 속마음 도감)을 모두 지워요. 되돌릴 수 없어요.</p>
+                <button type="button" className="secondary" onClick={() => setConfirming(true)} disabled={acc.busy}>
+                  탈퇴하기
+                </button>
+              </>
+            ) : (
+              <>
+                <p role="alert">
+                  정말 탈퇴할까요? 기록은 되살릴 수 없어요. 확인을 위해 구글 로그인 창이 한 번 더 열려요.
+                </p>
+                <div className="row">
+                  <button
+                    type="button"
+                    className="primary danger"
+                    disabled={acc.busy}
+                    onClick={() => {
+                      void deleteAccount().then((ok) => {
+                        if (ok) setDeleted(true);
+                        else setConfirming(false);
+                      });
+                    }}
+                  >
+                    {acc.busy ? "지우는 중…" : "네, 탈퇴할게요"}
+                  </button>
+                  <button type="button" className="secondary" onClick={() => setConfirming(false)} disabled={acc.busy}>
+                    취소
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </>
+      )}
+
+      {acc.error && (
+        <p role="alert" className="error">
+          {acc.error}
+        </p>
+      )}
+
+      <p className="muted small">
+        <a href="/privacy.html" target="_blank" rel="noopener">
+          개인정보처리방침
+        </a>
+      </p>
+    </section>
+  );
+}
