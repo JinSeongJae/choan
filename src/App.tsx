@@ -6,6 +6,8 @@ import { Chat } from "./screens/Chat";
 import { Result } from "./screens/Result";
 import { Collection } from "./screens/Collection";
 import { api } from "./api";
+import { setSoundPrefs, useSoundPrefs } from "./sound";
+import { sceneFor, useMusic } from "./music";
 
 type Screen =
   | { name: "intro" }
@@ -19,6 +21,8 @@ export function App() {
   const toIntro = () => setScreen({ name: "intro" });
   const toSetup = () => setScreen({ name: "setup" });
   const toCollection = () => setScreen({ name: "collection" });
+  const sound = useSoundPrefs();
+  useMusic(sceneFor(screen.name));
 
   async function nextStage(session: SessionView, goalIndex: number) {
     const view = await api.start({
@@ -42,11 +46,23 @@ export function App() {
             어려운 대화 리허설
           </button>
         </h1>
-        {screen.name !== "collection" && screen.name !== "chat" && (
-          <button type="button" className="header-link" onClick={toCollection}>
-            <span aria-hidden="true">📖 </span>도감
+        <div className="header-actions">
+          <button
+            type="button"
+            className={`icon-button plain music-toggle${sound.music ? "" : " off"}`}
+            aria-pressed={sound.music}
+            aria-label={sound.music ? "배경음악·효과음 끄기" : "배경음악·효과음 켜기"}
+            title={sound.music ? "배경음악·효과음 끄기" : "배경음악·효과음 켜기"}
+            onClick={() => setSoundPrefs({ music: !sound.music })}
+          >
+            <span aria-hidden="true">🎵</span>
           </button>
-        )}
+          {screen.name !== "collection" && screen.name !== "chat" && (
+            <button type="button" className="header-link" onClick={toCollection}>
+              <span aria-hidden="true">📖 </span>도감
+            </button>
+          )}
+        </div>
       </header>
       <main className="app-main">
         {screen.name === "intro" && <Intro onStart={toSetup} />}

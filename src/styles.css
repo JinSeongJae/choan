@@ -1440,8 +1440,30 @@ html.snap {
 }
 
 /* ---------- 속마음 도감 ---------- */
-.header-link {
+.header-actions {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.music-toggle.off span {
+  /* 꺼짐: 흐리게 + 사선 (색에만 기대지 않게) */
+  opacity: 0.35;
+}
+.music-toggle {
+  position: relative;
+}
+.music-toggle.off::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 50%;
+  height: 2px;
+  background: var(--ink);
+  transform: rotate(-35deg);
+}
+.header-link {
   min-height: 44px;
   padding: 0 12px;
   border: 0;

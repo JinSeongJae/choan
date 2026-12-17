@@ -6,6 +6,7 @@ import { eul, eun } from "../../shared/josa";
 import { markCleared } from "../progress";
 import { saveReport } from "../collection";
 import type { CardChange } from "../../shared/collection";
+import { playEffect, playSting, stingFor } from "../music";
 
 const TONE_ICON: Record<FeedbackReport["headlineTone"], string> = {
   win_keep: "🌟",
@@ -162,6 +163,7 @@ export function Result({
   /** 이 시도의 결과를 이미 기록했는가 (결과를 두 번 받아도 한 번만 기록·판정한다) */
   const recorded = useRef<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const sfxTimers = useRef<number[]>([]);
 
   async function retry(m: Moment) {
     setRetrying(m.turn);
@@ -191,10 +193,21 @@ export function Result({
     const key = `${session.sessionId}-${session.attempt}`;
     if (!report || recorded.current === key) return;
     recorded.current = key;
-    if (report.stage?.cleared) setNewlyOpened(markCleared(session.scenario.id, report.stage.stage));
+    const opened = report.stage?.cleared ? markCleared(session.scenario.id, report.stage.stage) : false;
+    setNewlyOpened(opened);
     // 직접 만든 상황은 도감에 담지 않는다
-    if (!session.scenario.custom) setCardChange(saveReport(session.scenario.id, session.personality.id, report));
+    const change = session.scenario.custom ? null : saveReport(session.scenario.id, session.personality.id, report);
+    setCardChange(change);
+    // 결과 알림음 → (새로 열렸으면) 해금 효과음 → (새 카드면) 도감 효과음
+    playSting(stingFor(report.headlineTone));
+    // (효과가 다시 실행돼도 위에서 걸러지므로 예약은 화면을 떠날 때만 지운다)
+    if (opened) sfxTimers.current.push(window.setTimeout(() => playEffect("unlock"), 1300));
+    if (change?.isNew) sfxTimers.current.push(window.setTimeout(() => playEffect("card"), opened ? 2400 : 1300));
   }, [report, session]);
+  useEffect(() => {
+    const timers = sfxTimers.current;
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, []);
 
   if (!report) {
     return error ? (
