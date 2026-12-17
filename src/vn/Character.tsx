@@ -1,19 +1,17 @@
-// 상대 캐릭터: 맞는 VRM 모델이 있으면 그 모델, 없으면 코드로 만든 3D 인형,
-// 3D를 그릴 수 없거나 불러오는 중·실패하면 기존 그림(Portrait).
+// 상대 캐릭터: public/models에 맞는 VRM 모델이 있으면 그 모델,
+// 없거나 3D를 그릴 수 없거나 불러오는 중·실패하면 일러스트(Portrait).
 
 import { useEffect, useRef, useState } from "react";
 import type { CounterpartProfile } from "../../shared/types";
 import { Portrait, type Expression } from "./Portrait";
 import { pickModel, type ModelEntry } from "./modelPick";
 
-export type CharacterSource = { kind: "vrm"; url: string } | { kind: "toy" };
+export type CharacterSource = { kind: "vrm"; url: string };
 
 interface Handle {
   setExpression(e: Expression): void;
   dispose(): void;
 }
-
-const DEFAULT_PROFILE: CounterpartProfile = { ageBand: "40s", gender: "unspecified", archetype: "" };
 
 let manifest: Promise<ModelEntry[]> | null = null;
 function loadManifest(): Promise<ModelEntry[]> {
@@ -36,7 +34,7 @@ function canWebGL(): boolean {
   return webgl;
 }
 
-/** 이 프로필에 쓸 3D 캐릭터. 3D를 못 그리면 null (그림으로) */
+/** 이 프로필에 쓸 3D 모델. 맞는 모델이 없거나 3D를 못 그리면 null (일러스트로) */
 export function useCharacterSource(profile: CounterpartProfile | null): CharacterSource | null {
   const [src, setSrc] = useState<CharacterSource | null>(null);
   const key = profile ? `${profile.ageBand}|${profile.gender}|${profile.archetype}` : "";
@@ -47,7 +45,7 @@ export function useCharacterSource(profile: CounterpartProfile | null): Characte
     loadManifest().then((entries) => {
       if (!alive) return;
       const m = pickModel(entries, profile);
-      setSrc(m ? { kind: "vrm", url: `/models/${encodeURIComponent(m.file)}` } : { kind: "toy" });
+      setSrc(m ? { kind: "vrm", url: `/models/${encodeURIComponent(m.file)}` } : null);
     });
     return () => {
       alive = false;
@@ -71,16 +69,15 @@ export function Avatar3D({
   const handle = useRef<Handle | null>(null);
   const exprRef = useRef(expression);
   const [state, setState] = useState<"loading" | "ready" | "failed">("loading");
-  const srcKey = source.kind === "vrm" ? source.url : `toy|${profile?.ageBand}|${profile?.gender}|${profile?.archetype}`;
+  const srcKey = source.url;
 
   useEffect(() => {
     let alive = true;
     setState("loading");
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches === true;
-    const mount: Promise<Handle> =
-      source.kind === "vrm"
-        ? import("./vrmScene").then(({ mountVrm }) => mountVrm(box.current!, source.url, { reducedMotion }))
-        : import("./toyScene").then(({ mountToy }) => mountToy(box.current!, profile ?? DEFAULT_PROFILE, { reducedMotion }));
+    const mount: Promise<Handle> = import("./vrmScene").then(({ mountVrm }) =>
+      mountVrm(box.current!, source.url, { reducedMotion }),
+    );
     mount
       .then((h) => {
         if (!alive) return h.dispose();

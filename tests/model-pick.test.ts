@@ -35,15 +35,3 @@ describe("3D 모델 고르기", () => {
     expect(vrmExpression("annoyed").angry).toBeGreaterThan(0.5);
   });
 });
-
-describe("3D 인형 표정 값", async () => {
-  const { faceParams } = await import("../src/vn/toyFace");
-  it("웃음·화남·슬픔이 서로 다른 얼굴 값이 된다", () => {
-    expect(faceParams("agreed").mouthCurve).toBeGreaterThan(0);
-    expect(faceParams("agreed").eyeArc).toBe(1);
-    expect(faceParams("annoyed").browTilt).toBeGreaterThan(0);
-    expect(faceParams("annoyed").anger).toBe(1);
-    expect(faceParams("broken").tear).toBe(1);
-    expect(faceParams("inner").eyeArc).toBe(-1);
-  });
-});

@@ -11,7 +11,7 @@
 ![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
 ![Gemini](https://img.shields.io/badge/AI-Gemini-8E75B2?logo=googlegemini&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-288%20passed-2ea44f)
+![Tests](https://img.shields.io/badge/tests-287%20passed-2ea44f)
 ![Render](https://img.shields.io/badge/deploy-Render-46E3B7?logo=render&logoColor=white)
 
 <img src="docs/images/intro.jpg" width="23%" alt="첫 화면: 말하기 어려운 대화, 실전 전에 한 번 져 보세요" />
@@ -71,12 +71,12 @@
 
 | 영역 | 사용 |
 |---|---|
-| 화면 | React 19, TypeScript, Vite, three.js (3D 캐릭터), Web Audio (배경음악) |
+| 화면 | React 19, TypeScript, Vite, SVG 일러스트 캐릭터 (VRM 모델을 넣으면 three.js), Web Audio (배경음악) |
 | 서버 | Node.js, Express 5, TypeScript (`tsx`로 실행) |
 | AI | Google Gemini (`@google/genai`), `LLM_PROVIDER=anthropic`이면 Claude |
 | 음성 | Google Cloud Text-to-Speech (Chirp 3: HD) |
 | 로그인·기록 | Firebase Authentication (구글), Cloud Firestore |
-| 검증 | zod, vitest (테스트 288개) |
+| 검증 | zod, vitest (테스트 287개) |
 | 배포 | Render (싱가포르), `main`에 푸시하면 자동 배포 |
 
 ## 내 컴퓨터에서 실행

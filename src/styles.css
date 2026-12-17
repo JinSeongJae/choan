@@ -1631,3 +1631,83 @@ html.snap {
   font-size: 0.88rem;
   font-weight: 700;
 }
+
+/* 캐릭터 일러스트: 숨쉬기·눈 깜빡임·감정 효과 (움직임 줄이기 설정이면 멈춤) */
+.portrait .pt-head,
+.portrait .pt-body,
+.portrait .pt-eyes,
+.portrait .pt-sweat,
+.portrait .pt-tear,
+.portrait .pt-anger {
+  transform-box: fill-box;
+}
+.portrait .pt-head {
+  transform-origin: 50% 100%;
+  animation: pt-breathe-head 4.2s ease-in-out infinite;
+}
+.portrait .pt-body {
+  transform-origin: 50% 100%;
+  animation: pt-breathe 4.2s ease-in-out infinite;
+}
+.portrait .pt-eyes {
+  transform-origin: 50% 50%;
+  animation: pt-blink 4.6s infinite;
+}
+.portrait .pt-sweat {
+  animation: pt-drip 2.4s ease-in infinite;
+}
+.portrait .pt-tear {
+  animation: pt-drip 2.8s ease-in infinite;
+}
+.portrait .pt-anger {
+  transform-origin: 50% 50%;
+  animation: pt-throb 0.9s ease-in-out infinite;
+}
+@keyframes pt-breathe {
+  50% {
+    transform: scaleY(1.012);
+  }
+}
+@keyframes pt-breathe-head {
+  50% {
+    transform: translateY(-1.2px) rotate(0.4deg);
+  }
+}
+@keyframes pt-blink {
+  0%,
+  93%,
+  100% {
+    transform: scaleY(1);
+  }
+  96% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes pt-drip {
+  0% {
+    transform: translateY(-2px);
+    opacity: 0;
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(6px);
+    opacity: 0;
+  }
+}
+@keyframes pt-throb {
+  50% {
+    transform: scale(1.15);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .portrait .pt-head,
+  .portrait .pt-body,
+  .portrait .pt-eyes,
+  .portrait .pt-sweat,
+  .portrait .pt-tear,
+  .portrait .pt-anger {
+    animation: none;
+  }
+}
