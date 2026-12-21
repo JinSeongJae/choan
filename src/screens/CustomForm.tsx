@@ -49,10 +49,16 @@ export function CustomForm({
     savedForm = f;
     setFormState(f);
   };
-  const filled = FIELDS.every((f) => form[f.key].trim().length > 0);
+  /** 비어 있는 첫 칸. 만들기를 누르면 그 칸을 알려 주고 그리로 옮긴다 */
+  const blank = FIELDS.find((f) => form[f.key].trim().length === 0);
+  const submit = () => {
+    if (!blank) return void generate();
+    setError(`${blank.label}${blank.key === "situation" || blank.key === "want" ? "을" : "를"} 입력해 주세요`);
+    document.getElementById(`custom-${blank.key}`)?.focus();
+  };
 
   async function generate() {
-    if (!filled || loading) return;
+    if (blank || loading) return;
     setLoading(true);
     setError(null);
     setPreview(null);
@@ -127,6 +133,7 @@ export function CustomForm({
           maxLength: f.max,
           placeholder: f.hint,
           disabled: loading,
+          required: true,
           "aria-describedby": `${id}-count`,
           onChange: (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
             setForm({ ...form, [f.key]: e.target.value }),
@@ -149,8 +156,8 @@ export function CustomForm({
       <button
         type="button"
         className="secondary wide"
-        onClick={() => void generate()}
-        disabled={!filled || loading}
+        onClick={submit}
+        disabled={loading}
         aria-busy={loading}
       >
         {loading ? "연습 상황을 만드는 중… (10~20초)" : "연습 상황 만들기"}
