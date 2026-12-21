@@ -4,9 +4,9 @@
 
 import { cert, initializeApp } from "firebase-admin/app";
 import { getAuth, type UserRecord } from "firebase-admin/auth";
-import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import type { Counts } from "../../shared/adminStats";
-import type { AdminUser } from "../../shared/admin";
+import type { AccessLog, AdminUser } from "../../shared/admin";
 
 export interface AdminBackend {
   /**
@@ -25,6 +25,9 @@ export interface AdminBackend {
   /** 날짜별 익명 횟수를 더한다 / 읽는다 (없는 날은 null) */
   addCounts(day: string, delta: Counts): Promise<void>;
   getCounts(days: string[]): Promise<unknown[]>;
+  /** 관리자 접속기록을 남긴다 / 최근 것부터 읽는다 */
+  addLog(log: AccessLog): Promise<void>;
+  getLogs(): Promise<AccessLog[]>;
   /** 기록과 계정을 지운다 (관리자 삭제·회원 탈퇴 공용). 순서는 eraseUser 참고 */
   deleteUser(uid: string): Promise<void>;
 }
@@ -58,6 +61,9 @@ export interface AdminDeps {
 }
 
 const PAGE = 200;
+/** 접속기록 보관: 법정 기준(1년 이상)보다 조금 길게 두고 지운다 */
+const LOG_KEEP_MS = 400 * 86_400_000;
+const LOG_PAGE = 100;
 /** 대시보드에서 한 번에 읽는 회원 수 한도 (Firestore 무료 읽기: 하루 5만) */
 const MAX_ALL = 2000;
 
@@ -83,6 +89,18 @@ export function adminFromEnv(env: NodeJS.ProcessEnv = process.env): AdminDeps | 
     const app = initializeApp({ credential: cert(JSON.parse(raw)) }, "admin");
     const auth = getAuth(app);
     const doc = (uid: string) => getFirestore(app).collection("users").doc(uid);
+    const logs = () => getFirestore(app).collection("adminLogs");
+    let purgedAt = 0;
+    /** 보관 기간이 지난 접속기록을 하루에 한 번 지운다 */
+    const purgeLogs = async () => {
+      if (Date.now() - purgedAt < 86_400_000) return;
+      purgedAt = Date.now();
+      const old = await logs().where("at", "<", Timestamp.fromMillis(Date.now() - LOG_KEEP_MS)).limit(400).get();
+      if (old.empty) return;
+      const batch = getFirestore(app).batch();
+      old.docs.forEach((d) => batch.delete(d.ref));
+      await batch.commit();
+    };
     const backend: AdminBackend = {
       async verify(token) {
         const t = await auth.verifyIdToken(token, true);
@@ -128,6 +146,17 @@ export function adminFromEnv(env: NodeJS.ProcessEnv = process.env): AdminDeps | 
         const db = getFirestore(app);
         const s = await db.getAll(...days.map((d) => db.collection("stats").doc(d)));
         return s.map((d) => (d.exists ? d.data() : null));
+      },
+      async addLog(log) {
+        await logs().add({ ...log, at: Timestamp.fromDate(new Date(log.at)) });
+        void purgeLogs().catch(() => console.error("[admin] 오래된 접속기록을 지우지 못했습니다"));
+      },
+      async getLogs() {
+        const s = await logs().orderBy("at", "desc").limit(LOG_PAGE).get();
+        return s.docs.map((d) => {
+          const v = d.data();
+          return { ...(v as AccessLog), at: (v.at as Timestamp).toDate().toISOString() };
+        });
       },
       deleteUser: (uid) =>
         eraseUser({

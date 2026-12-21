@@ -1938,6 +1938,24 @@ html.snap {
   align-self: flex-start;
   margin-left: -12px;
 }
+.terms {
+  margin: 12px auto 0;
+  max-width: 34em;
+  color: var(--sub);
+  font-size: 0.85rem;
+}
+.notice {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  margin: 0;
+}
+.notice dt {
+  color: var(--sub);
+}
+.notice dd {
+  margin: 0;
+}
 .tabs {
   display: flex;
   gap: 4px;

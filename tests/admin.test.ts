@@ -6,7 +6,7 @@ import { Stats } from "../server/admin/stats";
 import { dayKey, lastDays, memberSummary, stageSummary, type Counts } from "../shared/adminStats";
 import { neutralJudgment } from "../server/engine/judgment";
 import { recordUsage } from "../server/llm/usage";
-import type { AdminUser } from "../shared/admin";
+import type { AccessLog, AdminUser } from "../shared/admin";
 
 const user = (uid: string, email: string): AdminUser => ({ uid, email, name: uid, createdAt: null, lastActiveAt: null });
 
@@ -16,6 +16,8 @@ function setup(authTime = now()) {
   const users = [user("boss", "boss@example.com"), user("u1", "u1@example.com")];
   const calls: string[] = [];
   const saved: [string, Counts][] = [];
+  const logs: AccessLog[] = [];
+  const state = { logDown: false };
   const backend: AdminBackend = {
     verify: async (t) => {
       if (t === "unverified") return { uid: "x", email: null, authTime };
@@ -35,6 +37,11 @@ function setup(authTime = now()) {
     ],
     addCounts: async (day, d) => void saved.push([day, d]),
     getCounts: async (days) => days.map((d) => { const m = saved.filter((x) => x[0] === d); return m.length ? m.at(-1)![1] : null; }),
+    addLog: async (l) => {
+      if (state.logDown) throw new Error("down");
+      logs.push(l);
+    },
+    getLogs: async () => [...logs].reverse(),
     deleteUser: async (uid) => void calls.push(`delete:${uid}`),
   };
   const app = createApp({
@@ -48,7 +55,7 @@ function setup(authTime = now()) {
     const r = request(app)[method](`/api/admin${path}`);
     return token ? r.set("Authorization", `Bearer ${token}`) : r;
   };
-  return { as, calls, saved, app };
+  return { as, calls, saved, app, logs, state };
 }
 
 describe("관리자 권한", () => {
@@ -76,7 +83,7 @@ describe("관리자 권한", () => {
 
   it("모든 주소를 비로그인 401, 일반 사용자·구글 로그인이 아닌 계정 403으로 막고 아무 일도 하지 않는다", async () => {
     const { as, calls } = setup();
-    for (const [m, p] of [["get", "/me"], ["get", "/users"], ["get", "/overview"], ["get", "/users/u1"], ["delete", "/users/u1"]] as const) {
+    for (const [m, p] of [["get", "/me"], ["get", "/users"], ["get", "/overview"], ["get", "/logs"], ["get", "/users/u1"], ["delete", "/users/u1"]] as const) {
       await as(null, m, p).expect(401);
       await as("forged", m, p).expect(401);
       await as("u1", m, p).expect(403);
@@ -108,6 +115,40 @@ describe("관리자 기능", () => {
     expect(calls).toEqual([]);
     await as("boss", "delete", "/users/u1").expect(200);
     expect(calls).toEqual(["delete:u1"]);
+  });
+});
+
+describe("접속기록", () => {
+  it("회원 정보를 보거나 지우면 누가·언제·어디서·누구의·무엇을 남기고, 이름과 이메일은 남기지 않는다", async () => {
+    const { as, logs } = setup();
+    await as("boss", "get", "/overview").expect(200);
+    await as("boss", "get", "/users/none").expect(404);
+    await as("u1", "get", "/users").expect(403);
+    expect(logs).toEqual([]);
+    await as("boss", "get", "/users").expect(200);
+    await as("boss", "get", "/users/u1").expect(200);
+    await as("boss", "delete", "/users/u1").expect(200);
+    expect(logs.map((l) => [l.admin, l.action, l.targets])).toEqual([
+      ["boss", "list", ["boss", "u1"]],
+      ["boss", "view", ["u1"]],
+      ["boss", "delete", ["u1"]],
+    ]);
+    for (const l of logs) {
+      expect(l.ip).toBeTruthy();
+      expect(Date.parse(l.at)).toBeGreaterThan(0);
+    }
+    expect(JSON.stringify(logs)).not.toContain("@");
+    expect((await as("boss", "get", "/logs").expect(200)).body[0].action).toBe("delete");
+  });
+
+  it("접속기록을 남기지 못하면 정보를 주지도, 지우지도 않는다", async () => {
+    const { as, calls, state } = setup();
+    state.logDown = true;
+    const r = await as("boss", "get", "/users").expect(503);
+    expect(JSON.stringify(r.body)).not.toContain("@");
+    await as("boss", "get", "/users/u1").expect(503);
+    await as("boss", "delete", "/users/u1").expect(503);
+    expect(calls).toEqual(["list:"]);
   });
 });
 

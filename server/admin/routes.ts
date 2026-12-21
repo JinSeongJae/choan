@@ -1,9 +1,9 @@
 // 관리자 API: 가입자 목록 · 기록 보기 · 삭제. 모든 주소가 관리자 확인을 먼저 거친다.
 // 회원 탈퇴 API(accountRouter)도 같은 서비스 계정을 쓰므로 여기에 둔다.
 
-import { Router, type Request } from "express";
+import { Router, type Request, type Response } from "express";
 import { parseRecords } from "../../shared/records";
-import type { AdminUserDetail, AdminUserList } from "../../shared/admin";
+import type { AccessLog, AdminUserDetail, AdminUserList } from "../../shared/admin";
 import { lastDays, memberSummary, stageSummary, toDayStats, type AdminOverview } from "../../shared/adminStats";
 import { costUsd } from "../llm/usage";
 import type { Stats } from "./stats";
@@ -65,6 +65,25 @@ export function adminRouter(
     return uid;
   };
 
+  /** 회원 정보를 내보내거나 지우기 전에 접속기록을 남긴다. 남기지 못하면 진행하지 않는다 */
+  const record = async (req: Request, res: Response, action: AccessLog["action"], targets: string[]) => {
+    try {
+      await backend.addLog({
+        at: new Date().toISOString(),
+        admin: res.locals.adminUid,
+        ip: req.ip ?? "unknown",
+        action,
+        targets,
+      });
+    } catch {
+      throw fail(503, "접속기록을 남기지 못해 멈췄어요. 잠시 뒤 다시 시도해 주세요");
+    }
+  };
+
+  r.get("/logs", async (_req, res) => {
+    res.json(await backend.getLogs());
+  });
+
   r.get("/me", (_req, res) => {
     res.json({ admin: true });
   });
@@ -100,6 +119,7 @@ export function adminRouter(
   r.get("/users", async (req, res) => {
     const page = typeof req.query.page === "string" && req.query.page ? req.query.page : undefined;
     const body: AdminUserList = await backend.listUsers(page);
+    await record(req, res, "list", body.users.map((u) => u.uid));
     res.json(body);
   });
 
@@ -107,6 +127,7 @@ export function adminRouter(
     const uid = uidOf(req);
     const [user, raw] = await Promise.all([backend.getUser(uid), backend.getRecord(uid)]);
     if (!user) throw fail(404, "없는 사용자입니다");
+    await record(req, res, "view", [uid]);
     const body: AdminUserDetail = { user, records: parseRecords(raw), hasRecord: raw !== null };
     res.json(body);
   });
@@ -119,10 +140,9 @@ export function adminRouter(
     if (uid === res.locals.adminUid || user.email?.toLowerCase() === email) {
       throw fail(409, "관리자 계정은 여기서 지울 수 없어요");
     }
+    await record(req, res, "delete", [uid]);
     await backend.deleteUser(uid);
     cached = null;
-    // 누가 누구를 지웠는지 번호로만 남긴다 (이름·이메일은 남기지 않음)
-    console.log(`[admin] 사용자 삭제: ${uid} (관리자 ${res.locals.adminUid})`);
     res.json({ ok: true });
   });
 

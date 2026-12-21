@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { AdminUser, AdminUserDetail } from "../../shared/admin";
+import type { AccessLog, AdminUser, AdminUserDetail } from "../../shared/admin";
 import type { PublicScenario } from "../../shared/types";
 import { PERSONALITIES, type PersonalityId } from "../../shared/personalities";
 import { freshIdToken, idToken } from "../account";
@@ -12,7 +12,7 @@ const day = (s: string | null) => (s ? new Date(s).toLocaleDateString("ko-KR") :
 export function Admin() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [next, setNext] = useState<string | null>(null);
-  const [tab, setTab] = useState<"stats" | "users">("stats");
+  const [tab, setTab] = useState<"stats" | "users" | "logs">("stats");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<AdminUser | null>(null);
   const [busy, setBusy] = useState(true);
@@ -32,7 +32,10 @@ export function Admin() {
       setBusy(false);
     }
   }, []);
-  useEffect(() => void load(), [load]);
+  // 회원 정보는 가입자 탭을 열 때만 불러온다 (볼 때마다 접속기록이 남는다)
+  useEffect(() => {
+    if (tab === "users") void load();
+  }, [tab, load]);
 
   if (open) {
     return (
@@ -60,9 +63,14 @@ export function Admin() {
         <button type="button" aria-pressed={tab === "users"} onClick={() => setTab("users")}>
           가입자
         </button>
+        <button type="button" aria-pressed={tab === "logs"} onClick={() => setTab("logs")}>
+          접속기록
+        </button>
       </div>
       {tab === "stats" ? (
         <AdminDashboard />
+      ) : tab === "logs" ? (
+        <Logs />
       ) : (
         <>
       <p className="muted">
@@ -110,6 +118,50 @@ export function Admin() {
         </>
       )}
     </section>
+  );
+}
+
+const ACTIONS: Record<AccessLog["action"], string> = { list: "가입자 목록 봄", view: "기록 봄", delete: "계정 삭제" };
+
+/** 관리자가 개인정보를 본 기록. 모르는 접속이 없는지 확인한다 */
+function Logs() {
+  const [logs, setLogs] = useState<AccessLog[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    let on = true;
+    idToken()
+      .then((t) => api.admin.logs(t))
+      .then((l) => on && setLogs(l))
+      .catch((e: Error) => on && setError(e.message));
+    return () => {
+      on = false;
+    };
+  }, []);
+  if (error)
+    return (
+      <p role="alert" className="error">
+        {error}
+      </p>
+    );
+  if (!logs) return <p aria-busy="true">접속기록을 불러오는 중…</p>;
+  return (
+    <>
+      <p className="muted">회원 정보를 보거나 지울 때마다 남아요. 최근 100개만 보여 주고, 400일 뒤 지워요.</p>
+      {logs.length === 0 && <p>아직 기록이 없어요.</p>}
+      <ul className="admin-list">
+        {logs.map((l, i) => (
+          <li key={`${l.at}-${i}`} className="card">
+            <span className="option-text">
+              <strong>{ACTIONS[l.action]}</strong>
+              <small>
+                {new Date(l.at).toLocaleString("ko-KR")} · 접속 위치 {l.ip}
+              </small>
+              <small>{l.targets.length === 1 ? `회원 번호 ${l.targets[0]}` : `회원 ${l.targets.length}명`}</small>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }
 

@@ -4,12 +4,13 @@
 
 계정에 **무엇을 저장하고 무엇을 저장하지 않는지** 정리한 문서입니다.
 
-Firestore(NoSQL)를 씁니다. 컬렉션은 **두 개뿐**입니다.
+Firestore(NoSQL)를 씁니다. 컬렉션은 **세 개뿐**입니다.
 
 | 컬렉션 | 문서 하나 | 담는 것 | 누가 접근하나 |
 |---|---|---|---|
 | **users** | 사용자 한 명 | 도전 단계와 도감 카드 | 본인, 관리자(서버) |
 | **stats** | 하루 | 익명 이용 횟수 | 서버만 |
+| **adminLogs** | 접속 한 번 | 관리자가 회원 정보를 본 기록 | 서버만 |
 
 ## 전체 구조
 
@@ -54,6 +55,7 @@ erDiagram
 
 - `progress`와 `collection`은 별도 컬렉션이 아니라 **`users` 문서 안의 map**입니다. 문서 하나를 한 번에 저장하므로 둘 중 하나만 저장되는 일은 없습니다.
 - `stats`는 누구의 기록인지 알 수 없게 어디에도 연결하지 않아서 그림에 없습니다.
+- `adminLogs`는 회원 번호만 적어 두고 탈퇴해도 남기 때문에 그림에 없습니다.
 
 ## 사용자 기록: `users/{uid}`
 
@@ -94,6 +96,18 @@ erDiagram
 | cards, swaps, calls | 대본 카드, 역할 바꾸기, 음성 통화 |
 | scenarios | 상황별 시작 횟수 (map) |
 | aiCalls, aiInput, aiOutput, ttsChars | AI 호출·토큰, 음성 글자 수 |
+
+## 관리자 접속기록: `adminLogs/{자동 ID}`
+
+관리자가 회원 정보를 보거나 지울 때마다 서버가 남기고, 400일 뒤 지웁니다.
+
+| 필드 | 자료형 | 뜻 |
+|---|---|---|
+| at | timestamp | 접속한 시각 |
+| admin | string | 관리자 고유 번호 |
+| ip | string | 접속 IP |
+| action | string | `list` 목록 보기, `view` 기록 보기, `delete` 삭제 |
+| targets | array | 회원 고유 번호 |
 
 ## 언제 읽고 쓰나
 

@@ -1,5 +1,5 @@
 // 브라우저는 우리 서버(/api)만 부른다. LLM 키나 숨은 조건은 브라우저에 없다.
-import type { AdminUserDetail, AdminUserList } from "../shared/admin";
+import type { AccessLog, AdminUserDetail, AdminUserList } from "../shared/admin";
 import type { AdminOverview } from "../shared/adminStats";
 import type { ScriptCard } from "../shared/card";
 import type {
@@ -48,6 +48,7 @@ export const api = {
     users: (token: string, page?: string) =>
       call<AdminUserList>(`/admin/users${page ? `?page=${encodeURIComponent(page)}` : ""}`, { headers: bearer(token) }),
     user: (token: string, uid: string) => call<AdminUserDetail>(`/admin/users/${uid}`, { headers: bearer(token) }),
+    logs: (token: string) => call<AccessLog[]>("/admin/logs", { headers: bearer(token) }),
     remove: (token: string, uid: string) =>
       call<{ ok: true }>(`/admin/users/${uid}`, { method: "DELETE", headers: bearer(token) }),
   },

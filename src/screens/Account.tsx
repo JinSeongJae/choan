@@ -34,6 +34,15 @@ export function Account({ onDone, onAdmin }: { onDone: () => void; onAdmin: () =
             로그인하면 <strong>도전 단계</strong>와 <strong>속마음 도감</strong>이 계정에 저장돼요. 다른 기기에서도 이어서 할 수
             있어요.
           </p>
+          <dl className="notice">
+            <dt>받는 정보</dt>
+            <dd>구글 계정 이름, 이메일 주소, 계정 고유 번호</dd>
+            <dt>쓰는 곳</dt>
+            <dd>로그인, 기록 저장, 다른 기기에서 이어 하기</dd>
+            <dt>보관 기간</dt>
+            <dd>탈퇴할 때까지</dd>
+          </dl>
+          <p className="muted">로그인하지 않아도 모든 연습을 할 수 있어요. 만 18세 이상만 이용할 수 있어요.</p>
           <p className="muted">대화 내용(내가 한 말)은 저장하지 않아요. 지금 이 브라우저의 기록은 로그인하면 계정으로 합쳐져요.</p>
           <button type="button" className="primary" onClick={() => void signIn()}>
             구글로 로그인

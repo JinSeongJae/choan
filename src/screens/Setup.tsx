@@ -219,6 +219,9 @@ export function Setup({ onStarted }: { onStarted: (s: SessionView) => void }) {
           {error}
         </p>
       )}
+      {step === "goal" && (
+        <p className="terms">시작하면 만 18세 이상인 것으로 볼게요. 내가 한 말은 AI(Google)로 보내지니 이름이나 연락처는 쓰지 마세요.</p>
+      )}
       <div className="action-bar">
         {step !== "scenario" && (
           <button type="button" className="text-button" onClick={back}>
