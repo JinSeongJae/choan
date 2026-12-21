@@ -7,7 +7,7 @@ const provider: Provider =
 
 const DEFAULT_MODELS: Record<Provider, { judge: string; actor: string; feedback: string }> = {
   // 2.5 계열은 새 사용자에게 막혀 있다 (2026-12 확인). Pro 텍스트 모델이 없어 피드백은 최신 Flash.
-  gemini: { judge: "gemini-3.5-flash", actor: "gemini-3.5-flash", feedback: "gemini-3.8-flash" },
+  gemini: { judge: "gemini-3.6-flash", actor: "gemini-3.6-flash", feedback: "gemini-3.8-flash" },
   anthropic: { judge: "claude-haiku-5-5", actor: "claude-haiku-5-5", feedback: "claude-opus-5-5" },
 };
 

@@ -639,20 +639,6 @@ h2[tabindex="-1"]:focus {
     transform: translate(-50%, 0);
   }
 }
-.vrm-box,
-.vrm-mount {
-  position: absolute;
-  inset: 0;
-}
-.vrm-mount .vrm-canvas {
-  width: 100%;
-  height: 100%;
-  display: block;
-}
-.vrm-box.loading .vrm-mount,
-.vrm-box.failed .vrm-mount {
-  visibility: hidden;
-}
 
 /* 대사창 */
 .dialogue-wrap {

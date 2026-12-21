@@ -15,7 +15,7 @@
 ![Express](https://img.shields.io/badge/Express_5-20232A?style=flat-square&logo=express)
 ![Gemini](https://img.shields.io/badge/Gemini-8E75B2?style=flat-square&logo=googlegemini&logoColor=white)
 ![Firebase](https://img.shields.io/badge/Firebase-DD2C00?style=flat-square&logo=firebase&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-317_passed-2ea44f?style=flat-square)
+[![CI](https://img.shields.io/github/actions/workflow/status/JinSeongJae/tough-talk-rehearsal/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/JinSeongJae/tough-talk-rehearsal/actions/workflows/ci.yml)
 
 [기능](#주요-기능) · [동작 원리](#어떻게-동작하나) · [실행 방법](#내-컴퓨터에서-실행) · [문서](#문서)
 
@@ -106,7 +106,7 @@ flowchart LR
 | 서버 | Node.js, Express 5, zod |
 | AI | Google Gemini (`LLM_PROVIDER=anthropic`이면 Claude), 음성은 Google Cloud Text-to-Speech |
 | 로그인·기록 | Firebase Authentication, Cloud Firestore |
-| 테스트·배포 | Vitest 317개, Render (`main`에 푸시하면 자동 배포) |
+| 테스트·배포 | Vitest, GitHub Actions, Render (`main`에 푸시하면 검사를 통과했을 때 자동 배포) |
 
 ## 내 컴퓨터에서 실행
 
@@ -152,7 +152,7 @@ npm run dev              # http://localhost:5173
 
 1. [Render](https://render.com) → **New → Blueprint** → 이 저장소를 골라요. 설정은 `render.yaml`에 있어요.
 2. `GEMINI_API_KEY`를 넣고 **Apply**를 눌러요. 나머지는 나중에 Environment에서 넣어도 돼요.
-3. 이후 `main`에 푸시할 때마다 자동으로 다시 배포돼요.
+3. 이후 `main`에 푸시하면 GitHub Actions 검사를 통과한 커밋만 자동으로 배포돼요.
 
 - 무료 서버는 15분 동안 접속이 없으면 잠들고, 깨어나는 데 1분쯤 걸려요. 다시 시작되면 진행 중인 대화는 사라져요.
 - 공개 주소라 사용량 제한이 켜져 있어요. IP당 10분에 대화 60턴, 상황 만들기 8번, 서버 전체 하루 AI 호출 3000번(`DAILY_AI_LIMIT`)이에요.

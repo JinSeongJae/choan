@@ -25,7 +25,7 @@ flowchart LR
 | 공용 타입·규칙 | TypeScript | `shared/` |
 | 관리자 | firebase-admin (서비스 계정) | `server/admin/` |
 | 데이터베이스·로그인 | Firebase Firestore, Authentication | `src/account.ts`, `firestore.rules` |
-| 배포 | Render (`main` 푸시 시 자동 배포) | `render.yaml` |
+| 배포 | Render (`main` 푸시 후 검사를 통과하면 자동 배포) | `render.yaml` |
 
 ### 대화 한 턴
 
@@ -89,7 +89,7 @@ sequenceDiagram
 
 ## 5. 테스트 기록
 
-2026-12-21에 자동 테스트 317개를 통과했습니다 (`npm test`).
+푸시할 때마다 [GitHub Actions](https://github.com/JinSeongJae/tough-talk-rehearsal/actions)가 타입 검사, 자동 테스트, 빌드를 돌립니다. 아래는 2026-12-21에 확인한 주요 항목입니다.
 
 | ID | 상황 | 실제 결과 | 확인한 곳 | 판정 |
 |---|---|---|---|---|

@@ -11,7 +11,8 @@ services:
     buildCommand: npm ci --include=dev && npm run build
     startCommand: npm start
     healthCheckPath: /api/health
-    autoDeployTrigger: commit
+    # GitHub Actions 검사(.github/workflows/ci.yml)를 통과한 커밋만 배포한다
+    autoDeployTrigger: checksPass
     envVars:
       - key: LLM_PROVIDER
         value: gemini

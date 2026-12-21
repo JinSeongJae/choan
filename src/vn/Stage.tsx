@@ -3,7 +3,6 @@ import { pickScene } from "./scenePick";
 import { useEffect, useState } from "react";
 import type { CounterpartProfile } from "../../shared/types";
 import { Portrait, type Expression } from "./Portrait";
-import { Avatar3D, useCharacterSource } from "./Character";
 
 /** 상황 분류에 맞는 배경 (꾸밈용, 스크린리더에는 숨김) */
 function Backdrop({ category }: { category: string }) {
@@ -81,11 +80,10 @@ export function Stage({
   /** 상대가 말하는 중 (입을 움직인다) */
   talking?: boolean;
 }) {
-  const character = useCharacterSource(profile);
   const sceneId = pickScene(profile);
   const [sceneFailed, setSceneFailed] = useState(false);
-  // VRM 모델이 있으면 그것, 없으면 그려 둔 장면, 장면을 못 불러오면 일러스트
-  if (!character && sceneId && !sceneFailed) {
+  // 그려 둔 장면을 쓰고, 못 불러오면 일러스트
+  if (sceneId && !sceneFailed) {
     return (
       <div className="stage scene-stage">
         <Scene id={sceneId} expression={expression} talking={talking} onError={() => setSceneFailed(true)} />
@@ -95,14 +93,10 @@ export function Stage({
   return (
     <div className="stage">
       <Backdrop category={category} />
-      {character ? (
-        <Avatar3D source={character} profile={profile} expression={expression} />
-      ) : (
-        /* 표정이 바뀔 때 살짝 움직여 바뀐 걸 알 수 있게 한다 */
-        <div className="stage-figure" key={expression}>
-          <Portrait profile={profile} expression={expression} />
-        </div>
-      )}
+      {/* 표정이 바뀔 때 살짝 움직여 바뀐 걸 알 수 있게 한다 */}
+      <div className="stage-figure" key={expression}>
+        <Portrait profile={profile} expression={expression} />
+      </div>
     </div>
   );
 }

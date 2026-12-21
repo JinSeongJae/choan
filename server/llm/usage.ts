@@ -60,7 +60,7 @@ export function recordUsage(
 /**
  * 100만 토큰당 단가 (미국 달러). 환경 변수로 바꿀 수 있다.
  * 기본값은 Gemini 3.6 Flash 정가(입력 $1.50, 출력 $7.50, 2027-01-01부터)로, 할인 기간보다 보수적이다.
- * gemini-3.5-flash 호출은 3.6 Flash로 넘어간다. 단가는 공식 가격표에서 다시 확인할 것:
+ * 단가는 공식 가격표에서 다시 확인할 것:
  * https://ai.google.dev/gemini-api/docs/pricing
  */
 export function prices(): { input: number; output: number } {

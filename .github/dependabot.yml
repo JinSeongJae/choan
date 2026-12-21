@@ -1,0 +1,23 @@
+# 라이브러리 업데이트를 한 달에 한 번, 한 묶음으로 받는다.
+# 큰 버전 업데이트는 손볼 곳이 많아 자동으로 받지 않는다 (보안 업데이트는 별도로 온다).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Asia/Seoul
+    groups:
+      npm:
+        patterns: ["*"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Asia/Seoul
+    groups:
+      actions:
+        patterns: ["*"]
