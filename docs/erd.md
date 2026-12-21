@@ -1,0 +1,52 @@
+# ERD: 계정에 저장하는 기록
+
+Firestore(NoSQL)를 씁니다. 실제 컬렉션은 `users` 하나이고, 도감 카드와 도전 단계는 **사용자 문서 안에 map으로 들어 있습니다**. 아래 그림은 관계를 보기 쉽게 나눠 그린 것입니다.
+
+```mermaid
+erDiagram
+    USERS ||--o{ COLLECTION_CARD : "도감 카드를 모은다"
+    USERS ||--o{ PROGRESS : "도전 단계를 깬다"
+
+    USERS {
+        string uid PK "문서 ID, 구글 로그인 고유 번호"
+        int v "기록 형식 버전"
+        map progress "상황별 최고 단계"
+        map collection "도감 카드 모음"
+        timestamp updatedAt "마지막 저장 시각"
+    }
+    COLLECTION_CARD {
+        string scenarioId PK "상황 ID, 예: salary"
+        string personalityId PK "상대 성격 ID, 예: rulebook"
+        array fears "알게 된 상대의 걱정"
+        array conditions "양보 조건과 충족 여부"
+        string ceilingLabel "실제 양보 한도, 예: 5%"
+        int ceilingStage "한도를 알게 된 단계"
+        string bestLabel "최고 합의 결과, 없으면 null"
+        int bestLevel "최고 합의 단계, 없으면 null"
+        int clearedStage "달성한 최고 단계"
+        int plays "결과를 본 횟수"
+        array innerLines "상대의 혼잣말, 최근 3개"
+        int updatedAt "카드가 바뀐 시각(ms)"
+    }
+    PROGRESS {
+        string scenarioId PK "상황 ID, map의 키"
+        int stage "달성한 최고 단계, map의 값"
+    }
+```
+
+## CRUD
+
+| 기능 | 언제 | 코드 |
+|---|---|---|
+| Create | 로그인한 뒤 저장할 기록이 처음 생길 때 | `src/account.ts` `syncWith` |
+| Read | 로그인할 때, 결과를 저장하기 전 | `src/account.ts` `syncWith` |
+| Update | 연습 결과가 나왔을 때. 기존 기록과 합치고, 바뀐 것이 없으면 쓰지 않는다 | `shared/records.ts` `mergeRecords` |
+| Delete | 회원 탈퇴할 때. 문서를 지운 뒤 계정을 지운다 | `src/account.ts` `deleteAccount` |
+
+본인 문서만 읽고 쓸 수 있습니다 ([보안 규칙](../firestore.rules)).
+
+## 계정에 저장하지 않는 것
+
+- **대화 내용:** 서버 메모리에만 두고 최대 6시간 뒤 지웁니다.
+- **내 말버릇:** 밀린 순간의 분류 태그와 시각만 브라우저에 저장합니다.
+- **이름·이메일:** 이 데이터베이스가 아니라 Firebase Authentication이 관리합니다.
