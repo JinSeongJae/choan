@@ -6,6 +6,8 @@ export function Account({ onDone, onAdmin }: { onDone: () => void; onAdmin: () =
   const acc = useAccount();
   const [confirming, setConfirming] = useState(false);
   const [deleted, setDeleted] = useState(false);
+  /** 마지막 기록을 저장하지 못해 로그아웃을 멈춘 상태 */
+  const [unsaved, setUnsaved] = useState(false);
 
   if (deleted) {
     return (
@@ -49,9 +51,38 @@ export function Account({ onDone, onAdmin }: { onDone: () => void; onAdmin: () =
             <p className="muted" aria-live="polite">
               {acc.busy ? "기록을 저장하는 중…" : "도전 단계와 속마음 도감이 계정에 저장돼요."}
             </p>
-            <button type="button" className="secondary" onClick={() => void signOut()} disabled={acc.busy}>
-              로그아웃
-            </button>
+            {!unsaved ? (
+              <button
+                type="button"
+                className="secondary"
+                onClick={() => void signOut().then((ok) => setUnsaved(!ok))}
+                disabled={acc.busy}
+              >
+                로그아웃
+              </button>
+            ) : (
+              <>
+                <p role="alert">마지막 기록을 계정에 저장하지 못했어요. 지금 로그아웃하면 저장되지 않은 기록은 사라져요.</p>
+                <div className="row">
+                  <button
+                    type="button"
+                    className="primary"
+                    onClick={() => void signOut().then((ok) => setUnsaved(!ok))}
+                    disabled={acc.busy}
+                  >
+                    다시 저장하고 로그아웃
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => void signOut(true).then((ok) => setUnsaved(!ok))}
+                    disabled={acc.busy}
+                  >
+                    그래도 로그아웃
+                  </button>
+                </div>
+              </>
+            )}
             <p className="muted small">로그아웃하면 이 브라우저에서는 기록이 지워져요. 다시 로그인하면 돌아와요.</p>
           </div>
 

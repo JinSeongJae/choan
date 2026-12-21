@@ -9,7 +9,7 @@
 import { useSyncExternalStore } from "react";
 import type { User } from "firebase/auth";
 import type { ClientConfig } from "../shared/types";
-import { isEmpty, mergeRecords, parseRecords, RECORDS_VERSION, type Records } from "../shared/records";
+import { isEmpty, isNewerRecords, mergeRecords, parseRecords, RECORDS_VERSION, type Records } from "../shared/records";
 import { loadProgress, storeProgress } from "./progress";
 import { clearNotes } from "./habits";
 import { loadCollection, storeCollection } from "./collection";
@@ -93,6 +93,8 @@ function message(e: unknown): string {
   if (code === "auth/popup-blocked") return "브라우저가 로그인 창을 막았어요. 팝업을 허용하고 다시 눌러 주세요.";
   if (code === "auth/unauthorized-domain") return "이 주소에서는 아직 로그인을 쓸 수 없어요. (관리자: Firebase 승인된 도메인에 추가 필요)";
   if (code === "auth/network-request-failed" || code === "unavailable") return "인터넷 연결을 확인해 주세요.";
+  if (code === "records/newer") return "앱이 새로 바뀌었어요. 새로고침한 뒤 다시 해 주세요.";
+  if (code === "auth/user-token-expired") return "로그인이 끝났어요. 다시 로그인해 주세요.";
   if (code === "permission-denied") return "계정 기록에 접근하지 못했어요. 다시 로그인해 주세요.";
   return "문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.";
 }
@@ -112,11 +114,14 @@ async function syncWith(user: User) {
   const ref = await userDoc(user.uid);
   const merged = await F.runTransaction(db, async (tx) => {
     const snap = await tx.get(ref);
+    if (snap.exists() && isNewerRecords(snap.data())) throw Object.assign(new Error("새 저장 형식"), { code: "records/newer" });
     const remote = parseRecords(snap.exists() ? snap.data() : {});
     const next = mergeRecords(remote, localRecords());
     // 계정 기록에 더할 게 없으면 쓰지 않는다 (무료 한도: 하루 쓰기 2만 번)
     const changed = JSON.stringify(next) !== JSON.stringify(remote);
     if (!isEmpty(next) && (changed || !snap.exists())) {
+      // 문서가 없으면 다른 기기에서 탈퇴했을 수 있다. 계정이 살아 있는지 확인한 뒤에만 새로 만든다
+      if (!snap.exists()) await confirmAlive(user);
       tx.set(ref, {
         v: RECORDS_VERSION,
         progress: next.progress,
@@ -131,6 +136,25 @@ async function syncWith(user: User) {
   // 저장하는 동안 브라우저에 새로 생긴 기록을 덮지 않도록 한 번 더 합친다
   storeLocal(mergeRecords(merged, localRecords()));
   set({ recordsVersion: state.recordsVersion + 1 });
+}
+
+/** 지워진 계정으로 새 토큰을 받으려 할 때 나오는 오류 */
+const GONE = ["auth/user-token-expired", "auth/invalid-refresh-token"];
+
+/** 새 토큰을 받아 계정이 남아 있는지 확인한다. 지워진 계정이면 로그아웃한 것처럼 이 브라우저의 기록도 지운다 */
+async function confirmAlive(user: User) {
+  try {
+    await user.getIdToken(true);
+  } catch (e) {
+    const code = (e as { code?: string })?.code ?? "";
+    const gone = GONE.includes(code);
+    if (gone) {
+      await fb?.A.signOut(fb.auth);
+      clearLocal();
+    }
+    // 로그인 오류(FirebaseError)를 트랜잭션 안에서 그대로 던지면 Firestore가 멈춘다. 일반 오류로 바꿔 던진다
+    throw Object.assign(new Error("계정 확인 실패"), { code: gone ? GONE[0] : code });
+  }
 }
 
 /** 관리자인지 서버에 물어본다. 아니거나 실패하면 관리자 버튼을 보여 주지 않는다 */
@@ -217,14 +241,34 @@ export async function signIn() {
   }
 }
 
-export async function signOut() {
-  if (!fb) return;
-  set({ error: null });
+/** 로그아웃하기 전에 마지막 저장을 기다리는 시간 */
+const SAVE_WAIT_MS = 12_000;
+
+/**
+ * 로그아웃하면 브라우저 기록이 지워지므로, 먼저 계정에 저장한다.
+ * 저장하지 못하면 로그아웃하지 않고 false를 준다. 그래도 로그아웃하려면 force로 다시 부른다.
+ */
+export async function signOut(force = false): Promise<boolean> {
+  if (!fb) return false;
+  const user = fb.auth.currentUser;
+  set({ busy: true, error: null });
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
+    if (user && !force && !isEmpty(localRecords())) {
+      const late = new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject({ code: "unavailable" }), SAVE_WAIT_MS);
+      });
+      await Promise.race([syncWith(user), late]);
+    }
     await fb.A.signOut(fb.auth);
     clearLocal();
+    return true;
   } catch (e) {
     set({ error: message(e) });
+    return false;
+  } finally {
+    clearTimeout(timer);
+    set({ busy: false });
   }
 }
 

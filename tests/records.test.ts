@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import request from "supertest";
 import type { CollectionCard } from "../shared/collection";
-import { mergeCard, mergeRecords, parseRecords } from "../shared/records";
+import { isNewerRecords, mergeCard, mergeRecords, parseRecords, RECORDS_VERSION } from "../shared/records";
 import { createApp } from "../server/app";
 import { firebaseConfigFromEnv } from "../server/firebase";
 
@@ -22,6 +22,13 @@ function card(p: Partial<CollectionCard> = {}): CollectionCard {
     ...p,
   };
 }
+
+describe("저장 형식 버전", () => {
+  it("이 앱보다 새로운 형식만 골라낸다", () => {
+    expect(isNewerRecords({ v: RECORDS_VERSION + 1 })).toBe(true);
+    for (const raw of [{ v: RECORDS_VERSION }, {}, { v: "9" }, null, undefined]) expect(isNewerRecords(raw)).toBe(false);
+  });
+});
 
 describe("브라우저 기록 + 계정 기록 합치기", () => {
   it("도전 단계는 더 높은 쪽", () => {

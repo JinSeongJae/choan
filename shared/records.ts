@@ -31,6 +31,12 @@ export function parseRecords(raw: unknown): Records {
   return { progress: parseProgress(r.progress), collection: parseCollection(r.collection) };
 }
 
+/** 이 앱이 모르는 더 새로운 형식인지. 그러면 덮어쓰지 않는다 (예전 화면이 새 항목을 지우지 않게) */
+export function isNewerRecords(raw: unknown): boolean {
+  const v = (raw as { v?: unknown } | null | undefined)?.v;
+  return typeof v === "number" && v > RECORDS_VERSION;
+}
+
 export function mergeProgress(a: Progress, b: Progress): Progress {
   const out: Progress = { ...a };
   for (const [k, v] of Object.entries(b)) out[k] = Math.max(out[k] ?? 0, v);
