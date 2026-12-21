@@ -38,7 +38,11 @@
 
 - 관리자 대시보드에서 이용량과 AI 비용 보기
 - Gemini 크레딧 잔액 확인하기
-- Dependabot 업데이트 묶음이 CI를 통과했으면 합치기
+- Dependabot 업데이트 묶음이 CI를 통과했으면 합치기. AI 라이브러리(`@google/genai`)가 들어 있으면 합치기 전에 그 브랜치에서 실제 AI로 한 판 해 보기 (자동 검사는 실제 AI를 부르지 않음)
+
+  ```bash
+  npx tsx scripts/play-stage.ts --scenario holiday --stage 1 --games 1
+  ```
 
 ## 정해야 할 것
 
