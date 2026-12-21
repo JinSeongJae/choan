@@ -7,6 +7,7 @@ import type {
   ClientConfig,
   CustomScenarioResponse,
   FirebaseWebConfig,
+  SwapView,
   TurnResponse,
 } from "../shared/types";
 import { firebaseConfigFromEnv } from "./firebase";
@@ -21,6 +22,17 @@ import { rewind, RewindError } from "./session/rewind";
 import { detectRiskKeywords } from "./safety/detect";
 import { safetyNotice, type SafetyCategory } from "../shared/safety";
 import { buildReport, llmCoach, type Coach } from "./feedback/report";
+import { buildCard, llmCard, type CardWriter } from "./card/card";
+import {
+  llmSwapActor,
+  llmSwapReflector,
+  reflect,
+  swapLine,
+  SWAP_TURNS,
+  type SwapActor,
+  type SwapReflector,
+  type SwapState,
+} from "./swap/swap";
 import { moodOf, publicScenario, sessionView } from "./session/views";
 import { llmGenerateScenario, toScenario, type ScenarioGenerator } from "./custom/generate";
 import { CustomScenarioStore } from "./custom/store";
@@ -36,6 +48,9 @@ export interface AppDeps {
   act: (input: ActInput) => Promise<ActOutput>;
   store: SessionStore;
   coach: Coach;
+  writeCard: CardWriter;
+  swapActor: SwapActor;
+  swapReflector: SwapReflector;
   generateScenario: ScenarioGenerator;
   customScenarios: CustomScenarioStore;
   limiter: RateLimiter;
@@ -88,6 +103,9 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     act,
     store: new SessionStore(),
     coach: llmCoach,
+    writeCard: llmCard,
+    swapActor: llmSwapActor,
+    swapReflector: llmSwapReflector,
     generateScenario: llmGenerateScenario,
     customScenarios: new CustomScenarioStore(),
     limiter: new RateLimiter(limitsFromEnv()),
@@ -345,6 +363,118 @@ export function createApp(partial: Partial<AppDeps> = {}) {
       throw e;
     }
     res.json(view(s));
+  });
+
+  /** 결과를 볼 수 있는(끝났고, 안전 안내로 멈추지 않은) 대화만 */
+  function finished(id: string): Session {
+    const s = deps.store.get(id);
+    if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
+    if (s.safetyStop) throw new HttpError(409, "안전 안내로 연습이 멈춘 대화입니다");
+    if (!s.state.ended) throw new HttpError(409, "대화가 끝난 뒤에 쓸 수 있습니다");
+    return s;
+  }
+
+  // 실전 대본 카드: 사용자가 누를 때만 만든다 (AI 비용)
+  app.post("/api/sessions/:id/card", limit("feedback"), async (req, res) => {
+    const s = finished(req.params.id as string);
+    const pending = (s.card ??= withUsage(s.usage, () => buildCard(s, deps.writeCard)));
+    try {
+      res.json(await pending);
+    } catch (e) {
+      if (s.card === pending) s.card = undefined;
+      console.error("[card] 실패:", e instanceof Error ? e.message : e);
+      throw new HttpError(502, "대본 카드를 만들지 못했어요. 잠시 후 다시 시도해 주세요");
+    }
+  });
+
+  // 역할 바꾸기: 상대 자리에서 대화해 본다. 속마음이 공개된 뒤라 숨길 것이 없다.
+  const swapView = (s: Session, w: SwapState): SwapView => ({
+    myRole: s.scenario.counterpartRole,
+    aiRole: s.scenario.userRole,
+    history: w.history,
+    turn: w.turn,
+    maxTurns: SWAP_TURNS,
+    ended: w.ended,
+    safety: w.safetyStop ? safetyNotice(w.safetyStop) : null,
+  });
+  function swapOf(s: Session): SwapState {
+    if (!s.swap) throw new HttpError(404, "역할 바꾸기를 먼저 시작해 주세요");
+    if (s.swap.safetyStop) throw new HttpError(409, "안전 안내로 연습이 멈춘 대화입니다");
+    return s.swap;
+  }
+
+  app.post("/api/sessions/:id/swap", limit("turn"), async (req, res) => {
+    const s = finished(req.params.id as string);
+    if (s.busy) throw new HttpError(409, "처리 중입니다. 잠시 후 다시 시도해 주세요");
+    s.busy = true;
+    try {
+      const history: ChatLine[] = [{ speaker: "user", text: s.scenario.openingLine }];
+      const line = await withUsage(s.usage, () => swapLine(s, history, 0, deps.swapActor));
+      s.swap = {
+        history: [...history, { speaker: "counterpart", text: line.reply }],
+        turn: 0,
+        ended: false,
+        safetyStop: null,
+        busy: false,
+      };
+      res.status(201).json(swapView(s, s.swap));
+    } catch (e) {
+      console.error("[swap] 시작 실패:", e instanceof Error ? e.message : e);
+      throw new HttpError(502, "역할 바꾸기를 시작하지 못했어요. 잠시 후 다시 시도해 주세요");
+    } finally {
+      s.busy = false;
+    }
+  });
+
+  app.post("/api/sessions/:id/swap/turns", limit("turn"), async (req, res) => {
+    const s = finished(req.params.id as string);
+    const w = swapOf(s);
+    if (w.ended) throw new HttpError(409, "이미 끝난 대화입니다");
+    if (w.busy) throw new HttpError(409, "앞의 말에 대한 대답을 기다리는 중입니다");
+    const body = TurnBody.safeParse(req.body);
+    if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "입력이 올바르지 않습니다");
+    const text = body.data.text;
+    const stop = (category: SafetyCategory) => {
+      console.warn(`[safety] 역할 바꾸기 중단: ${category}`);
+      w.safetyStop = category;
+      res.json(swapView(s, w));
+    };
+    const keywordRisk = detectRiskKeywords(text);
+    if (keywordRisk) return stop(keywordRisk);
+
+    w.busy = true;
+    try {
+      const history: ChatLine[] = [...w.history, { speaker: "user", text }];
+      const turn = w.turn + 1;
+      const line = await withUsage(s.usage, () => swapLine(s, history, turn, deps.swapActor));
+      if (line.risk !== "none") return stop(line.risk);
+      w.history = [...history, { speaker: "counterpart", text: line.reply }];
+      w.turn = turn;
+      w.ended = line.done || turn >= SWAP_TURNS;
+      res.json(swapView(s, w));
+    } catch (e) {
+      console.error("[swap] 턴 실패:", e instanceof Error ? e.message : e);
+      throw new HttpError(502, "대답을 만들지 못했어요. 같은 말을 다시 보내 주세요");
+    } finally {
+      w.busy = false;
+    }
+  });
+
+  // 돌아보기: 한 번이라도 대답했으면 중간에 끝내고 볼 수 있다
+  app.post("/api/sessions/:id/swap/reflection", limit("feedback"), async (req, res) => {
+    const s = finished(req.params.id as string);
+    const w = swapOf(s);
+    if (w.busy) throw new HttpError(409, "앞의 말에 대한 대답을 기다리는 중입니다");
+    if (w.turn === 0) throw new HttpError(409, "한 번 이상 대답한 뒤에 볼 수 있어요");
+    w.ended = true;
+    const pending = (w.reflection ??= withUsage(s.usage, () => reflect(s, w.history, deps.swapReflector)));
+    try {
+      res.json(await pending);
+    } catch (e) {
+      if (w.reflection === pending) w.reflection = undefined;
+      console.error("[swap] 돌아보기 실패:", e instanceof Error ? e.message : e);
+      throw new HttpError(502, "돌아보기를 만들지 못했어요. 잠시 후 다시 시도해 주세요");
+    }
   });
 
   // 상대 대사를 음성으로. 이 대화에 실제로 나온 상대 대사(번호로 지정)만 읽는다: 아무 문장이나 읽히는 데 키가 쓰이지 않게.

@@ -22,4 +22,6 @@ export function rewind(s: Session, turn: number): void {
   s.attempt += 1;
   s.rewoundFrom = turn;
   s.feedback = undefined;
+  s.card = undefined;
+  s.swap = undefined;
 }

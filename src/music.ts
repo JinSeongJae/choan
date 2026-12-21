@@ -22,7 +22,7 @@ export function stingFor(tone: FeedbackReport["headlineTone"]): Sting {
 
 /** 화면 → 배경음악 분위기 */
 export function sceneFor(screen: string): Scene {
-  return screen === "chat" ? "chat" : "menu";
+  return screen === "chat" || screen === "swap" ? "chat" : "menu";
 }
 
 // ── 음악 재료 ─────────────────────────────────────────────

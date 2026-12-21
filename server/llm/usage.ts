@@ -4,7 +4,7 @@
 
 import { AsyncLocalStorage } from "node:async_hooks";
 
-export type Purpose = "judge" | "actor" | "feedback" | "custom" | "other";
+export type Purpose = "judge" | "actor" | "feedback" | "custom" | "card" | "swap" | "other";
 
 export interface TokenCount {
   calls: number;

@@ -229,3 +229,25 @@ export interface FirebaseWebConfig {
 export interface ClientConfig {
   firebase: FirebaseWebConfig | null;
 }
+
+// ---------------------------------------------------------------- 역할 바꾸기 (결과를 본 뒤에만)
+
+export interface SwapView {
+  /** 사용자가 맡은 역 (원래 상대) */
+  myRole: string;
+  /** AI가 맡은 역 (원래 사용자) */
+  aiRole: string;
+  /** user = 상대 역을 맡은 나, counterpart = 내 역을 맡은 AI */
+  history: ChatLine[];
+  turn: number;
+  maxTurns: number;
+  ended: boolean;
+  safety: SafetyNotice | null;
+}
+
+export interface SwapReflection {
+  summary: string;
+  /** 내 마음을 움직인 말 (AI 대사에서 그대로 가져온 인용) */
+  moved: { quote: string; why: string }[];
+  tryNext: string;
+}

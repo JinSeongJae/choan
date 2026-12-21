@@ -1,4 +1,5 @@
 // 브라우저는 우리 서버(/api)만 부른다. LLM 키나 숨은 조건은 브라우저에 없다.
+import type { ScriptCard } from "../shared/card";
 import type {
   CustomScenarioRequest,
   CustomScenarioResponse,
@@ -6,6 +7,8 @@ import type {
   PublicScenario,
   SessionView,
   StartSessionRequest,
+  SwapReflection,
+  SwapView,
   TurnResponse,
 } from "../shared/types";
 
@@ -45,6 +48,11 @@ export const api = {
   rewind: (id: string, turn: number) =>
     call<SessionView>(`/sessions/${id}/rewind`, { method: "POST", body: JSON.stringify({ turn }) }),
   feedback: (id: string) => call<FeedbackReport>(`/sessions/${id}/feedback`),
+  card: (id: string) => call<ScriptCard>(`/sessions/${id}/card`, { method: "POST" }),
+  swapStart: (id: string) => call<SwapView>(`/sessions/${id}/swap`, { method: "POST" }),
+  swapTurn: (id: string, text: string) =>
+    call<SwapView>(`/sessions/${id}/swap/turns`, { method: "POST", body: JSON.stringify({ text }) }),
+  swapReflection: (id: string) => call<SwapReflection>(`/sessions/${id}/swap/reflection`, { method: "POST" }),
   turn: (id: string, text: string) =>
     call<TurnResponse>(`/sessions/${id}/turns`, { method: "POST", body: JSON.stringify({ text }) }),
 };

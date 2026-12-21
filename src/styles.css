@@ -1816,3 +1816,98 @@ html.snap {
   width: 150px;
   height: 100px;
 }
+
+/* ---------- 실전 대본 카드 · 말버릇 · 역할 바꾸기 · 음성 통화 ---------- */
+/* 접힌 칸 안의 넓은 버튼: 좌우 여백(18px씩)을 빼야 휴대폰에서 가로로 넘치지 않는다 */
+.fold > .wide {
+  width: calc(100% - 36px);
+}
+.card h4 {
+  margin: 16px 0 4px;
+  font-size: 0.92rem;
+  color: var(--brand-dark);
+}
+.card > p {
+  margin: 0 0 12px;
+}
+.script-card .script-goal {
+  color: var(--sub);
+  font-weight: 600;
+}
+.script-part p {
+  margin: 0 0 6px;
+  overflow-wrap: anywhere;
+}
+.script-part .they {
+  margin-top: 10px;
+  color: var(--sub);
+}
+.script-card .hint {
+  margin: 16px 0 0;
+  background: #fff;
+}
+.script-actions,
+.call-actions {
+  display: flex;
+  gap: 8px;
+}
+.script-actions {
+  margin-top: 16px;
+}
+.script-actions button {
+  flex: 1;
+  padding: 0 12px;
+}
+.card > .script-note {
+  margin: 8px 0 0;
+  color: var(--ok);
+  font-weight: 600;
+}
+.script-note:empty {
+  display: none;
+}
+.habits ol {
+  margin: 0;
+  padding-left: 22px;
+}
+.habits li + li {
+  margin-top: 14px;
+}
+.habits li small,
+.swap-reflection li small {
+  display: block;
+  color: var(--sub);
+}
+.habits li p {
+  margin: 4px 0 0;
+}
+.habits .text-button {
+  margin: 4px 0 0 -12px;
+}
+.swap {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.swap .card ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.swap-reflection {
+  margin-top: 16px;
+}
+.call-status {
+  margin: 0 0 4px;
+  text-align: center;
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+.call-heard {
+  margin: 0 0 10px;
+  text-align: center;
+  color: var(--sub);
+  overflow-wrap: anywhere;
+}
+.call-actions button {
+  padding: 0 12px;
+}

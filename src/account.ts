@@ -11,6 +11,7 @@ import type { User } from "firebase/auth";
 import type { ClientConfig } from "../shared/types";
 import { isEmpty, mergeRecords, parseRecords, RECORDS_VERSION, type Records } from "../shared/records";
 import { loadProgress, storeProgress } from "./progress";
+import { clearNotes } from "./habits";
 import { loadCollection, storeCollection } from "./collection";
 
 export type AccountStatus = "off" | "loading" | "signedOut" | "signedIn";
@@ -79,6 +80,7 @@ function storeLocal(r: Records) {
 
 function clearLocal() {
   storeLocal({ progress: {}, collection: {} });
+  clearNotes();
   set({ recordsVersion: state.recordsVersion + 1 });
 }
 

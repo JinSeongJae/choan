@@ -2,9 +2,11 @@ import { Counterpart } from "../vn/Counterpart";
 import { useEffect, useRef, useState } from "react";
 import type { AttemptSummary, FeedbackReport, Moment, SessionView } from "../../shared/types";
 import { api } from "../api";
-import { eul, eun } from "../../shared/josa";
+import { eul, eun, ro } from "../../shared/josa";
 import { clearedScenarioCount, markCleared } from "../progress";
 import { saveReport } from "../collection";
+import { saveNote } from "../habits";
+import { ScriptCardPanel } from "./ScriptCardPanel";
 import type { CardChange } from "../../shared/collection";
 import { playEffect, playSting, stingFor } from "../music";
 import { saveToAccount } from "../account";
@@ -19,6 +21,9 @@ const TONE_ICON: Record<FeedbackReport["headlineTone"], string> = {
   worse: "🔁",
   same: "🔁",
 };
+
+/** 이미 기록한 시도. 역할 바꾸기를 하고 돌아와도 다시 기록하지 않게 화면 밖에 둔다 */
+const recorded = new Set<string>();
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
@@ -146,6 +151,7 @@ export function Result({
   onRetry,
   onNextStage,
   onOpenCollection,
+  onSwap,
 }: {
   session: SessionView;
   onRestart: () => void;
@@ -154,6 +160,7 @@ export function Result({
   /** 같은 상황·성격으로 다음 도전 단계 시작 */
   onNextStage: (goalIndex: number) => Promise<void>;
   onOpenCollection: () => void;
+  onSwap: (report: FeedbackReport) => void;
 }) {
   const [report, setReport] = useState<FeedbackReport | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -163,8 +170,6 @@ export function Result({
   const [cardChange, setCardChange] = useState<CardChange | null>(null);
   /** 이번 결과로 새로 열린 기본 상황 이름 */
   const [newScenario, setNewScenario] = useState<string | null>(null);
-  /** 이 시도의 결과를 이미 기록했는가 (결과를 두 번 받아도 한 번만 기록·판정한다) */
-  const recorded = useRef<string | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const sfxTimers = useRef<number[]>([]);
 
@@ -194,8 +199,9 @@ export function Result({
   // 시도마다 한 번만 한다. 결과를 두 번 받으면(개발 모드 등) 두 번째 기록이 "이미 열림"으로 덮어쓰기 때문.
   useEffect(() => {
     const key = `${session.sessionId}-${session.attempt}`;
-    if (!report || recorded.current === key) return;
-    recorded.current = key;
+    if (!report || recorded.has(key)) return;
+    recorded.add(key);
+    saveNote(session, report);
     const countBefore = clearedScenarioCount();
     const opened = report.stage?.cleared ? markCleared(session.scenario.id, report.stage.stage) : false;
     setNewlyOpened(opened);
@@ -371,6 +377,18 @@ export function Result({
           ))}
         </section>
       )}
+
+      <ScriptCardPanel sessionId={session.sessionId} />
+
+      <section className="card" aria-labelledby="swap-card-title">
+        <h3 id="swap-card-title">
+          <span aria-hidden="true">🔄 </span>역할 바꿔 보기
+        </h3>
+        <p>이번엔 내가 {cp} 자리에서, 내 말을 들어 보세요.</p>
+        <button type="button" className="secondary wide" onClick={() => onSwap(report)}>
+          {ro(cp)} 대화해 보기
+        </button>
+      </section>
 
       {retryError && (
         <p role="alert" className="error">

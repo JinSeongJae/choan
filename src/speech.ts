@@ -51,17 +51,30 @@ const ERROR_TEXT: Record<string, string> = {
 
 /**
  * @param onText 지금까지 인식한 글(확정 + 임시)을 넘겨준다. 받은 쪽이 입력칸에 채운다.
+ * @param onEnd 인식이 끝나면 부른다 (cancel로 끊은 때는 부르지 않는다). 오류가 있었으면 그 이름.
  */
-export function useSpeechInput(onText: (spoken: string) => void) {
+export function useSpeechInput(onText: (spoken: string) => void, onEnd?: (error: string | null) => void) {
   const [supported] = useState(() => getCtor() !== null);
   const [listening, setListening] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const recRef = useRef<Recognition | null>(null);
   const onTextRef = useRef(onText);
   onTextRef.current = onText;
+  const onEndRef = useRef(onEnd);
+  onEndRef.current = onEnd;
 
   const stop = useCallback(() => {
     recRef.current?.stop();
+  }, []);
+
+  /** 바로 끊는다. 이 뒤로는 인식 결과도 끝 알림도 오지 않는다 */
+  const cancel = useCallback(() => {
+    const rec = recRef.current;
+    if (!rec) return;
+    rec.onresult = rec.onerror = rec.onend = null;
+    recRef.current = null;
+    setListening(false);
+    rec.abort();
   }, []);
 
   const start = useCallback(() => {
@@ -72,6 +85,7 @@ export function useSpeechInput(onText: (spoken: string) => void) {
     rec.continuous = true;
     rec.interimResults = true;
     let finalText = "";
+    let failed: string | null = null;
     rec.onresult = (e) => {
       let interim = "";
       for (let i = e.resultIndex; i < e.results.length; i++) {
@@ -83,11 +97,13 @@ export function useSpeechInput(onText: (spoken: string) => void) {
       onTextRef.current((finalText + interim).trim());
     };
     rec.onerror = (e) => {
+      failed = e.error;
       if (e.error !== "aborted") setError(ERROR_TEXT[e.error] ?? "음성 인식에 실패했어요.");
     };
     rec.onend = () => {
       recRef.current = null;
       setListening(false);
+      onEndRef.current?.(failed);
     };
     setError(null);
     recRef.current = rec;
@@ -97,11 +113,12 @@ export function useSpeechInput(onText: (spoken: string) => void) {
     } catch {
       recRef.current = null;
       setError("음성 인식을 시작하지 못했어요.");
+      onEndRef.current?.("start-failed");
     }
   }, []);
 
   // 화면을 떠나면 마이크를 끈다
   useEffect(() => () => recRef.current?.abort(), []);
 
-  return { supported, listening, error, start, stop };
+  return { supported, listening, error, start, stop, cancel };
 }

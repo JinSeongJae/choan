@@ -5,6 +5,7 @@ import { wa } from "../../shared/josa";
 import { api } from "../api";
 import { loadCollection } from "../collection";
 import { clearedStage, isScenarioLocked } from "../progress";
+import { Habits } from "./Habits";
 import { useAccount } from "../account";
 
 /** 속마음 도감: 상황 × 상대 성격마다 카드 한 장. 대화를 끝내야 열린다 */
@@ -73,6 +74,8 @@ export function Collection({ onPractice }: { onPractice: () => void }) {
               : "기록은 이 브라우저에 저장돼요."}
         </p>
       </header>
+
+      <Habits />
 
       {preset.map((s) => {
         const locked = isScenarioLocked(s);

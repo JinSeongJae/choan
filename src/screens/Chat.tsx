@@ -4,6 +4,7 @@ import { api } from "../api";
 import { END_TEXT, MOOD } from "../mood";
 import type { SafetyNotice } from "../../shared/safety";
 import { SafetyPanel } from "./SafetyPanel";
+import { afterListening, PHASE_TEXT, SILENCE_MS, type CallPhase } from "../call";
 import { useSpeechInput } from "../speech";
 import { Stage } from "../vn/Stage";
 import { Dialogue } from "../vn/Dialogue";
@@ -49,9 +50,20 @@ export function Chat({
   /** 대사가 한 자씩 나오는 중 (목소리를 꺼도 그동안은 입이 움직인다) */
   const [typing, setTyping] = useState(false);
   const lastCounterpartIndex = history.map((l) => l.speaker).lastIndexOf("counterpart");
+  // ── 음성 통화: 사용자가 켰을 때만, 말을 멈추면 자동으로 보낸다 ──
+  const [call, setCall] = useState(false);
+  const callRef = useRef(false);
+  const [phase, setPhase] = useState<CallPhase>("paused");
+  /** 통화 중 상대 대사를 글자로도 볼지 */
+  const [caption, setCaption] = useState(false);
+  const heard = useRef("");
+  const emptyCount = useRef(0);
+  const silence = useRef<number | undefined>(undefined);
+  const callStarted = useRef(false);
+
   // 처음 들어왔을 때(첫 대사, 되감기 직후) 마지막 상대 대사를 읽는다
   useEffect(() => {
-    if (lastCounterpartIndex >= 0) void voice.play(lastCounterpartIndex);
+    if (lastCounterpartIndex >= 0 && !callRef.current) void voice.play(lastCounterpartIndex);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voice.play]);
 
@@ -60,7 +72,7 @@ export function Chat({
   }, [history, sending, vn, logOpen]);
 
   useEffect(() => {
-    if (!ended && !sending) inputRef.current?.focus();
+    if (!ended && !sending && !callRef.current) inputRef.current?.focus();
   }, [ended, sending]);
 
   // 입력칸 높이를 글 길이에 맞춘다 (최대 4줄)
@@ -76,10 +88,101 @@ export function Chat({
 
   // 음성 입력: 말한 내용은 입력칸에만 채운다 (자동 전송 없음). 말하기 시작할 때 이미 쓴 글 뒤에 붙인다.
   const speechBase = useRef("");
-  const speech = useSpeechInput((spoken) => {
-    const base = speechBase.current;
-    setDraft((base ? `${base} ${spoken}` : spoken).slice(0, MAX_LEN));
-  });
+  const speech = useSpeechInput(
+    (spoken) => {
+      const base = speechBase.current;
+      const text = (base ? `${base} ${spoken}` : spoken).slice(0, MAX_LEN);
+      setDraft(text);
+      if (!callRef.current) return;
+      heard.current = text;
+      window.clearTimeout(silence.current);
+      if (text) silence.current = window.setTimeout(submitHeard, SILENCE_MS);
+    },
+    (error) => {
+      if (!callRef.current) return;
+      const next = afterListening(heard.current, error, emptyCount.current);
+      if (next === "send") submitHeard();
+      else if (next === "relisten") {
+        emptyCount.current += 1;
+        listen();
+      } else setPhase("paused");
+    },
+  );
+
+  function listen() {
+    window.clearTimeout(silence.current);
+    speech.cancel();
+    heard.current = "";
+    speechBase.current = "";
+    setDraft("");
+    setPhase("listening");
+    speech.start();
+  }
+  function submitHeard() {
+    window.clearTimeout(silence.current);
+    const text = heard.current.trim();
+    if (!callRef.current || !text) return;
+    heard.current = "";
+    emptyCount.current = 0;
+    speech.cancel();
+    void send(text);
+  }
+  async function speakThenListen(index: number, last = false) {
+    setPhase("speaking");
+    const r = await voice.play(index);
+    if (r === "stopped" || !callRef.current) return;
+    // 소리를 못 냈으면 글자로 보여 주고 이어 간다
+    if (r === "failed") setCaption(true);
+    if (last) endCall();
+    else listen();
+  }
+  function startCall() {
+    voice.stop();
+    speech.cancel();
+    setSoundPrefs({ voice: true });
+    callRef.current = true;
+    callStarted.current = false;
+    emptyCount.current = 0;
+    setCaption(false);
+    setLogOpen(false);
+    setVn(true);
+    setError(null);
+    setDraft("");
+    setCall(true);
+  }
+  function endCall() {
+    callRef.current = false;
+    window.clearTimeout(silence.current);
+    speech.cancel();
+    voice.stop();
+    setCall(false);
+  }
+  function callAction() {
+    // 대화가 끝났으면 마지막 대사만 끊고 결과로 갈 수 있게 한다
+    if (ended) return endCall();
+    emptyCount.current = 0;
+    if (phase === "listening") {
+      if (heard.current.trim()) submitHeard();
+    } else {
+      voice.stop();
+      listen();
+    }
+  }
+  // 목소리 설정이 켜진 다음에 마지막 상대 대사부터 시작한다
+  useEffect(() => {
+    if (!call || !voiceOn || callStarted.current) return;
+    callStarted.current = true;
+    void speakThenListen(lastCounterpartIndex);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [call, voiceOn]);
+  // 화면을 떠나면 통화도 끝난다
+  useEffect(
+    () => () => {
+      callRef.current = false;
+      window.clearTimeout(silence.current);
+    },
+    [],
+  );
   function toggleSpeech() {
     if (speech.listening) {
       speech.stop();
@@ -89,11 +192,12 @@ export function Chat({
     }
   }
 
-  async function send() {
-    const text = draft.trim();
+  async function send(spoken?: string) {
+    const text = (spoken ?? draft).trim();
     if (!text || sending || ended || safety) return;
     if (speech.listening) speech.stop();
     voice.stop();
+    if (callRef.current) setPhase("thinking");
     setSending(true);
     setError(null);
     setHistory((h) => [...h, { speaker: "user", text }]);
@@ -101,13 +205,15 @@ export function Chat({
     try {
       const r = await api.turn(initial.sessionId, text);
       if (r.safety) {
+        endCall();
         setSafety(r.safety);
         return;
       }
       const reply = r.reply ?? "";
       setHistory((h) => [...h, { speaker: "counterpart", text: reply }]);
       // k턴의 대답은 대화 기록의 2k번째 (0번은 첫 대사)
-      void voice.play(r.turn * 2);
+      if (callRef.current) void speakThenListen(r.turn * 2, r.ended !== null);
+      else void voice.play(r.turn * 2);
       setTurn(r.turn);
       setMaxTurns(r.maxTurns);
       setMood(r.mood);
@@ -117,6 +223,7 @@ export function Chat({
       setHistory((h) => h.slice(0, -1));
       setDraft(text);
       setError((e as Error).message);
+      if (callRef.current) setPhase("paused");
     } finally {
       setSending(false);
     }
@@ -151,7 +258,7 @@ export function Chat({
             </span>
           </span>
         )}
-        {initial.voice && (
+        {initial.voice && !call && (
           <button
             type="button"
             className={`icon-button plain sound-toggle${voiceOn ? " on" : ""}`}
@@ -168,19 +275,27 @@ export function Chat({
         </span>
         <Menu
           items={[
-            ...(voiceOn && lastCounterpartIndex >= 0
+            ...(initial.voice && speech.supported && !call && !ended && !safety && !sending
+              ? [{ label: "음성 통화로 하기", run: startCall }]
+              : []),
+            ...(call ? [{ label: "통화 끝내고 글자로 하기", run: endCall }] : []),
+            ...(!call && voiceOn && lastCounterpartIndex >= 0
               ? [{ label: "마지막 말 다시 듣기", run: () => void voice.play(lastCounterpartIndex) }]
               : []),
-            ...(vn
+            ...(vn && !call
               ? [{ label: logOpen ? "대화 기록 닫기" : "대화 기록 보기", run: () => setLogOpen((o) => !o) }]
               : []),
-            {
-              label: vn ? "채팅 화면으로 보기" : "장면 화면으로 보기",
-              run: () => {
-                setVn((v) => !v);
-                setLogOpen(false);
-              },
-            },
+            ...(call
+              ? []
+              : [
+                  {
+                    label: vn ? "채팅 화면으로 보기" : "장면 화면으로 보기",
+                    run: () => {
+                      setVn((v) => !v);
+                      setLogOpen(false);
+                    },
+                  },
+                ]),
             { label: "그만하고 처음으로", run: onRestart },
           ]}
         />
@@ -212,16 +327,16 @@ export function Chat({
             category={scenario.category}
             profile={scenario.profile}
             expression={mood}
-            talking={!sending && (voice.speaking || typing)}
+            talking={!sending && (voice.speaking || (!call && typing))}
           />
-          <Dialogue
+          {(!call || caption) && <Dialogue
             name={scenario.counterpartRole}
             line={lastCounterpart}
             myName="나"
             myLine={lastUser}
             thinking={sending}
             onTyping={setTyping}
-          />
+          />}
         </div>
       )}
 
@@ -251,6 +366,42 @@ export function Chat({
 
       {safety ? (
         <SafetyPanel notice={safety} onRestart={onRestart} />
+      ) : call ? (
+        <div className="composer call-panel">
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+          {speech.error && phase === "paused" && (
+            <p role="alert" className="error">
+              {speech.error}
+            </p>
+          )}
+          <p className="call-status" role="status">
+            <span aria-hidden="true">{PHASE_TEXT[phase].icon} </span>
+            {PHASE_TEXT[phase].status}
+          </p>
+          {phase === "listening" && <p className="call-heard">{draft || "말을 멈추면 자동으로 보내요."}</p>}
+          <div className="call-actions">
+            <button type="button" className="text-button" aria-pressed={caption} onClick={() => setCaption((c) => !c)}>
+              {caption ? "글자 숨기기" : "글자 보기"}
+            </button>
+            {PHASE_TEXT[phase].action && (
+              <button
+                type="button"
+                className="primary grow"
+                disabled={phase === "listening" && !draft}
+                onClick={callAction}
+              >
+                {PHASE_TEXT[phase].action}
+              </button>
+            )}
+            <button type="button" className="secondary" onClick={endCall}>
+              통화 끝
+            </button>
+          </div>
+        </div>
       ) : ended ? (
         <div className="ended" role="status">
           <p>

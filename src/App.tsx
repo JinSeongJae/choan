@@ -1,8 +1,9 @@
 import { useState } from "react";
-import type { Moment, SessionView } from "../shared/types";
+import type { FeedbackReport, Moment, SessionView } from "../shared/types";
 import { Intro } from "./screens/Intro";
 import { Setup } from "./screens/Setup";
 import { Chat } from "./screens/Chat";
+import { Swap } from "./screens/Swap";
 import { Result } from "./screens/Result";
 import { Collection } from "./screens/Collection";
 import { Account } from "./screens/Account";
@@ -16,6 +17,7 @@ type Screen =
   | { name: "setup" }
   | { name: "chat"; session: SessionView; hint?: Moment }
   | { name: "result"; session: SessionView }
+  | { name: "swap"; session: SessionView; report: FeedbackReport }
   | { name: "collection" }
   | { name: "account" };
 
@@ -62,12 +64,13 @@ export function App() {
           >
             <span aria-hidden="true">🎵</span>
           </button>
-          {screen.name !== "collection" && screen.name !== "chat" && (
+          {screen.name !== "collection" && screen.name !== "chat" && screen.name !== "swap" && (
             <button type="button" className="header-link" onClick={toCollection}>
               <span aria-hidden="true">📖 </span>도감
             </button>
           )}
           {screen.name !== "chat" &&
+            screen.name !== "swap" &&
             screen.name !== "account" &&
             (account.status === "signedOut" || account.status === "signedIn") && (
               <button
@@ -104,6 +107,15 @@ export function App() {
             onRetry={(m) => retry(screen.session, m)}
             onNextStage={(g) => nextStage(screen.session, g)}
             onOpenCollection={toCollection}
+            onSwap={(report) => setScreen({ name: "swap", session: screen.session, report })}
+          />
+        )}
+        {screen.name === "swap" && (
+          <Swap
+            session={screen.session}
+            report={screen.report}
+            onBack={() => setScreen({ name: "result", session: screen.session })}
+            onRestart={toSetup}
           />
         )}
         {screen.name === "collection" && <Collection key={account.recordsVersion} onPractice={toSetup} />}
