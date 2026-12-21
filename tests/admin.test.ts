@@ -27,7 +27,12 @@ function setup(authTime = now()) {
     getUser: async (uid) => users.find((x) => x.uid === uid) ?? null,
     getRecord: async (uid) => (uid === "u1" ? { progress: { salary: 2 }, collection: {}, secret: "x" } : null),
     allUsers: async () => (calls.push("all"), { users, partial: false }),
-    allRecords: async () => [{ progress: { salary: 2 } }, null],
+    allRecords: async () => [
+      { uid: "u1", data: { progress: { salary: 2 } } },
+      { uid: "boss", data: null },
+      // 회원이 없는 문서는 세지 않아야 한다
+      { uid: "D05-001", data: { progress: { salary: 1 } } },
+    ],
     addCounts: async (day, d) => void saved.push([day, d]),
     getCounts: async (days) => days.map((d) => { const m = saved.filter((x) => x[0] === d); return m.length ? m.at(-1)![1] : null; }),
     deleteUser: async (uid) => void calls.push(`delete:${uid}`),
@@ -149,6 +154,7 @@ describe("회원 탈퇴", () => {
 describe("대시보드", () => {
   it("대화 횟수·완료·비용을 세고, 발언은 담지 않는다. 회원 전체 읽기는 5분 동안 한 번만", async () => {
     const { as, calls, saved, app } = setup();
+    await request(app).post("/api/visit").expect(200);
     const start = () => request(app).post("/api/sessions").send({ scenarioId: "salary", personality: "rulebook", goalIndex: 0 }).expect(201);
     const url = `/api/sessions/${(await start()).body.sessionId}`;
     await start();
@@ -161,7 +167,7 @@ describe("대시보드", () => {
     const today = r.days.at(-1);
     expect(r.days).toHaveLength(7);
     // 되감은 시도는 완료로 다시 세지 않고, 통화는 대화마다 한 번
-    expect(today.counts).toMatchObject({ starts: 2, finishes: 1, rewinds: 1, calls: 1, aiCalls: 2, aiInput: 2_000_000 });
+    expect(today.counts).toMatchObject({ visits: 1, starts: 2, finishes: 1, rewinds: 1, calls: 1, aiCalls: 2, aiInput: 2_000_000 });
     expect(today.scenarios).toEqual({ salary: 2 });
     expect(today.costUsd).toBeCloseTo(3);
     expect(r.members.total).toBe(2);

@@ -4,6 +4,8 @@ import type { PublicScenario } from "../../shared/types";
 import { idToken } from "../account";
 import { api } from "../api";
 
+/** 화면을 켜 두면 이 간격으로 새로 고친다 */
+const REFRESH_MS = 60_000;
 const n = (v: number) => v.toLocaleString("ko-KR");
 const usd = (v: number) => `$${v.toFixed(2)}`;
 const rate = (done: number, all: number) => (all > 0 ? `${Math.min(100, Math.round((done / all) * 100))}%` : "-");
@@ -24,13 +26,24 @@ export function AdminDashboard() {
   const [scenarios, setScenarios] = useState<PublicScenario[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const [updated, setUpdated] = useState("");
+
+  useEffect(() => {
+    // 다른 탭을 보는 동안에는 쉰다
+    const id = window.setInterval(() => !document.hidden && setTick((t) => t + 1), REFRESH_MS);
+    return () => window.clearInterval(id);
+  }, []);
 
   useEffect(() => {
     let on = true;
     setError(null);
     idToken()
       .then((t) => api.admin.overview(t))
-      .then((d) => on && setData(d))
+      .then((d) => {
+        if (!on) return;
+        setData(d);
+        setUpdated(new Date().toLocaleTimeString("ko-KR", { hour: "numeric", minute: "2-digit" }));
+      })
       .catch((e: Error) => on && setError(e.message));
     api.scenarios().then((s) => on && setScenarios(s)).catch(() => {});
     return () => {
@@ -38,7 +51,7 @@ export function AdminDashboard() {
     };
   }, [tick]);
 
-  if (error)
+  if (error && !data)
     return (
       <div className="card">
         <p role="alert" className="error">
@@ -60,7 +73,14 @@ export function AdminDashboard() {
 
   return (
     <div className="dashboard">
+      <p className="muted small">{updated} 기준 · 1분마다 새로 고쳐요</p>
+      {error && (
+        <p role="alert" className="error">
+          새 숫자를 불러오지 못했어요. {error}
+        </p>
+      )}
       <h3>회원</h3>
+      <p className="muted small">구글로 로그인한 사람만 세요. 최대 5분 늦게 바뀌어요.</p>
       <div className="scores three">
         <Tile label="전체" value={`${n(m.total)}명`} sub={m.partial ? "일부만 셌어요" : undefined} />
         <Tile label="7일 내 가입" value={`${n(m.newWeek)}명`} />
@@ -68,7 +88,9 @@ export function AdminDashboard() {
       </div>
 
       <h3>오늘</h3>
-      <div className="scores">
+      <p className="muted small">로그인하지 않은 사람도 함께 세요.</p>
+      <div className="scores three">
+        <Tile label="방문" value={`${n(today.counts.visits)}번`} />
         <Tile label="대화 시작" value={`${n(today.counts.starts)}번`} sub={`끝까지 함 ${rate(today.counts.finishes, today.counts.starts)}`} />
         <Tile label="예상 AI 비용" value={usd(today.costUsd)} sub={`AI 호출 ${n(today.counts.aiCalls)}번`} />
       </div>
@@ -83,6 +105,7 @@ export function AdminDashboard() {
           <thead>
             <tr>
               <th scope="col">날짜</th>
+              <th scope="col">방문</th>
               <th scope="col">시작</th>
               <th scope="col">완료</th>
               <th scope="col">비용</th>
@@ -92,6 +115,7 @@ export function AdminDashboard() {
             {[...data.days].reverse().map((d) => (
               <tr key={d.day}>
                 <th scope="row">{d.day.slice(5).replace("-", "/")}</th>
+                <td>{n(d.counts.visits)}</td>
                 <td>{n(d.counts.starts)}</td>
                 <td>{rate(d.counts.finishes, d.counts.starts)}</td>
                 <td>{usd(d.costUsd)}</td>

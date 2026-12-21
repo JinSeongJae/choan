@@ -21,7 +21,7 @@ export interface AdminBackend {
   getRecord(uid: string): Promise<unknown>;
   /** 대시보드용: 회원과 기록을 한도까지 모두 읽는다 */
   allUsers(): Promise<{ users: AdminUser[]; partial: boolean }>;
-  allRecords(): Promise<unknown[]>;
+  allRecords(): Promise<{ uid: string; data: unknown }[]>;
   /** 날짜별 익명 횟수를 더한다 / 읽는다 (없는 날은 null) */
   addCounts(day: string, delta: Counts): Promise<void>;
   getCounts(days: string[]): Promise<unknown[]>;
@@ -113,7 +113,7 @@ export function adminFromEnv(env: NodeJS.ProcessEnv = process.env): AdminDeps | 
       },
       async allRecords() {
         const s = await getFirestore(app).collection("users").select("progress").limit(MAX_ALL).get();
-        return s.docs.map((d) => d.data());
+        return s.docs.map((d) => ({ uid: d.id, data: d.data() }));
       },
       async addCounts(day, delta) {
         const { scenarios, ...counts } = delta;

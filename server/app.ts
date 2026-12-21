@@ -147,6 +147,12 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     res.json(body);
   });
 
+  // 방문 횟수. 숫자만 더하고 누구인지는 받지도 남기지도 않는다
+  app.post("/api/visit", limit("visit"), (_req, res) => {
+    stats.add("visits");
+    res.json({ ok: true });
+  });
+
   app.get("/api/scenarios", (_req, res) => {
     // 발표 데모 순서: 연봉 협상을 맨 앞에
     // 열린 상황 다음에 잠긴 상황(여는 순서대로)

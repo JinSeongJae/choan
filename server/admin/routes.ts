@@ -76,10 +76,12 @@ export function adminRouter(
     await stats.flush();
     if (!cached || now - cached.at > 5 * 60_000) {
       const [all, records] = await Promise.all([backend.allUsers(), backend.allRecords()]);
+      // 회원이 없는 문서(테스트로 직접 만든 것 등)는 단계 통계에서 뺀다
+      const uids = new Set(all.users.map((u) => u.uid));
       cached = {
         at: now,
         members: memberSummary(all.users, all.partial, now),
-        stages: stageSummary(records.map(parseRecords)),
+        stages: stageSummary(records.filter((r) => uids.has(r.uid)).map((r) => parseRecords(r.data))),
       };
     }
     const days = lastDays(now);

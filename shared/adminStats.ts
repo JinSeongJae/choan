@@ -5,6 +5,7 @@ import type { AdminUser } from "./admin";
 
 /** 날짜별로 더해 가는 횟수 */
 export const COUNTERS = [
+  "visits", // 사이트 방문 (탭마다 한 번)
   "starts", // 대화 시작
   "finishes", // 처음 시도를 끝까지 함 (되감은 시도는 세지 않는다)
   "rewinds",

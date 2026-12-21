@@ -51,6 +51,7 @@ export const api = {
     remove: (token: string, uid: string) =>
       call<{ ok: true }>(`/admin/users/${uid}`, { method: "DELETE", headers: bearer(token) }),
   },
+  visit: () => call<{ ok: true }>("/visit", { method: "POST" }),
   scenarios: () => call<PublicScenario[]>("/scenarios"),
   customScenario: (req: CustomScenarioRequest) =>
     call<CustomScenarioResponse>("/custom-scenarios", { method: "POST", body: JSON.stringify(req) }),

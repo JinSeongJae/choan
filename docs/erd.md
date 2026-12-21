@@ -89,6 +89,7 @@ erDiagram
 
 | 필드 | 뜻 |
 |---|---|
+| visits | 사이트 방문 (탭마다 한 번) |
 | starts, finishes, rewinds | 대화 시작, 끝까지 함, 되감기 |
 | cards, swaps, calls | 대본 카드, 역할 바꾸기, 음성 통화 |
 | scenarios | 상황별 시작 횟수 (map) |
