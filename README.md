@@ -125,6 +125,7 @@ npm run dev              # http://localhost:5173
 | [기획서](docs/plan.md) | 배경, 차별점, 사용자 흐름, 화면 구성 |
 | [사용자 페르소나](docs/personas.md) | 지훈·수아·민재 |
 | [5 Whys](docs/5whys.md) | 문제의 근본 원인 |
+| [작업 일지](docs/worklog.md) | 날짜별로 한 일 |
 | [다음 작업 계획](docs/next-steps.md) | 진행 중인 작업과 체크리스트 |
 | [개인정보처리방침](public/privacy.html) | 초안 |
 
