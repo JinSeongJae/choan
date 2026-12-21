@@ -1,6 +1,17 @@
-# ERD: 계정에 저장하는 기록
+[← 문서 목록](README.md) · [기획서](plan.md) · [페르소나](personas.md) · [5 Whys](5whys.md) · [PRD](prd.md) · [기술 설계서](../TECH_DESIGN.md) · **ERD** · [작업 일지](worklog.md) · [다음 작업](next-steps.md) · [개발 기록](dev-notes.md)
 
-Firestore(NoSQL)를 씁니다. 사용자 기록 컬렉션은 `users` 하나이고, 도감 카드와 도전 단계는 **사용자 문서 안에 map으로 들어 있습니다**. 아래 그림은 관계를 보기 쉽게 나눠 그린 것입니다.
+# ERD
+
+계정에 **무엇을 저장하고 무엇을 저장하지 않는지** 정리한 문서입니다.
+
+| 컬렉션 | 담는 것 | 누가 접근하나 |
+|---|---|---|
+| **users** | 사용자별 도전 단계와 도감 카드 | 본인, 관리자(서버) |
+| **stats** | 날짜별 익명 이용 횟수 | 서버만 |
+
+## 사용자 기록: `users`
+
+Firestore(NoSQL)를 씁니다. 도감 카드와 도전 단계는 별도 컬렉션이 아니라 **사용자 문서 안에 map으로** 들어 있습니다. 아래 그림은 관계를 보기 쉽게 나눠 그린 것입니다.
 
 ```mermaid
 erDiagram
@@ -36,7 +47,7 @@ erDiagram
 
 ## 익명 통계: `stats`
 
-`users`와 연결되지 않는 별도 컬렉션입니다. 문서 하나가 하루(한국 날짜, 예: `2026-12-21`)이고 횟수만 담습니다. 서버만 쓰고, 관리자 화면에서만 봅니다.
+`users`와 연결되지 않습니다. 문서 하나가 하루(한국 날짜, 예: `2026-12-21`)이고 횟수만 담습니다. 서버만 쓰고, 관리자 화면에서만 봅니다.
 
 | 필드 | 뜻 |
 |---|---|
@@ -45,16 +56,17 @@ erDiagram
 | scenarios | 상황별 시작 횟수 (map) |
 | aiCalls, aiInput, aiOutput, ttsChars | AI 호출·토큰, 음성 글자 수 |
 
-## CRUD
+## 언제 읽고 쓰나
 
 | 기능 | 언제 | 코드 |
 |---|---|---|
-| Create | 로그인한 뒤 저장할 기록이 처음 생길 때 | `src/account.ts` `syncWith` |
-| Read | 로그인할 때, 결과를 저장하기 전 | `src/account.ts` `syncWith` |
-| Update | 연습 결과가 나왔을 때. 기존 기록과 합치고, 바뀐 것이 없으면 쓰지 않는다 | `shared/records.ts` `mergeRecords` |
-| Delete | 회원 탈퇴할 때. 문서를 지운 뒤 계정을 지운다 | `src/account.ts` `deleteAccount` |
+| **Create** | 로그인한 뒤 저장할 기록이 처음 생길 때 | `src/account.ts` `syncWith` |
+| **Read** | 로그인할 때, 결과를 저장하기 전 | `src/account.ts` `syncWith` |
+| **Update** | 연습 결과가 나왔을 때. 기존 기록과 합치고, 바뀐 것이 없으면 쓰지 않는다 | `shared/records.ts` `mergeRecords` |
+| **Delete** | 회원 탈퇴할 때. 문서를 지운 뒤 계정을 지운다 | `src/account.ts` `deleteAccount` |
 
-본인 문서만 읽고 쓸 수 있습니다 ([보안 규칙](../firestore.rules)).
+> [!IMPORTANT]
+> 로그인한 사용자는 본인 문서만 읽고 쓸 수 있습니다. 규칙은 [firestore.rules](../firestore.rules)에 있습니다. 관리자 화면의 조회와 삭제는 서버를 거칩니다.
 
 ## 계정에 저장하지 않는 것
 

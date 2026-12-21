@@ -126,7 +126,7 @@ npm run dev              # http://localhost:5173
 |---|---|---|
 | `GEMINI_API_KEY` | 필수 | [Google AI Studio](https://aistudio.google.com/apikey)에서 발급 |
 | `GOOGLE_TTS_API_KEY` | 선택 | 상대 목소리. Text-to-Speech API만 쓸 수 있게 제한한 키 |
-| `FIREBASE_API_KEY` 외 3개 | 선택 | 구글 로그인. 설정 방법은 [다음 작업 계획](docs/next-steps.md)의 "로그인" |
+| `FIREBASE_API_KEY` 외 3개 | 선택 | 구글 로그인. [설정 방법](docs/dev-notes.md#firebase-설정-방법) |
 | `FIREBASE_SERVICE_ACCOUNT`, `ADMIN_EMAIL` | 선택 | 관리자 화면. 서비스 계정 키는 모든 기록에 접근할 수 있으니 서버 환경 변수에만 넣기 |
 
 `.env`는 `.gitignore`에 있어서 저장소에 올라가지 않아요.
@@ -181,4 +181,4 @@ docs/     기획 문서와 화면 캡처
 | [PRD](docs/prd.md) | [기술 설계서](TECH_DESIGN.md) | [작업 일지](docs/worklog.md) |
 | [기획서](docs/plan.md) | [ERD](docs/erd.md) | [다음 작업 계획](docs/next-steps.md) |
 | [사용자 페르소나](docs/personas.md) | [DB 보안 규칙](firestore.rules) | [개인정보처리방침](https://tough-talk-rehearsal.onrender.com/privacy.html) |
-| [5 Whys](docs/5whys.md) | | |
+| [5 Whys](docs/5whys.md) | | [개발 기록](docs/dev-notes.md) |
