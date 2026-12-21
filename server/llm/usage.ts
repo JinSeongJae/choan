@@ -33,11 +33,18 @@ export function withUsage<T>(usage: Usage, fn: () => Promise<T>): Promise<T> {
   return store.run(usage, fn);
 }
 
+let listener: ((t: { inputTokens: number; outputTokens: number }) => void) | null = null;
+/** 모든 AI 호출의 토큰 수를 받는다 (관리자 통계용) */
+export function onUsage(fn: typeof listener) {
+  listener = fn;
+}
+
 /** provider가 호출마다 부른다. 기록할 세션이 없으면(예: 상황 만들기) 아무것도 하지 않는다 */
 export function recordUsage(
   purpose: Purpose,
   t: { inputTokens: number; outputTokens: number; thinkingTokens: number },
 ): void {
+  listener?.(t);
   const u = store.getStore();
   if (!u) return;
   const add = (c: TokenCount) => {

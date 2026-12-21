@@ -11,6 +11,7 @@ import type {
   TurnResponse,
 } from "../shared/types";
 import { adminFromEnv, type AdminDeps } from "./admin/firebase";
+import { FLUSH_MS, Stats } from "./admin/stats";
 import { adminRouter } from "./admin/routes";
 import { firebaseConfigFromEnv } from "./firebase";
 import { initState, step } from "./engine/engine";
@@ -41,7 +42,7 @@ import { CustomScenarioStore } from "./custom/store";
 import { eul, eun } from "../shared/josa";
 import { detectPersonalInfo } from "./custom/privacy";
 import { RateLimiter, limitsFromEnv } from "./ratelimit";
-import { describeUsage, withUsage } from "./llm/usage";
+import { describeUsage, onUsage, withUsage } from "./llm/usage";
 import { googleSynthesize, ttsEnabled, type Synthesizer } from "./tts/google";
 import { speakingRate, voiceFor } from "./tts/voice";
 
@@ -119,8 +120,19 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     admin: partial.admin !== undefined ? partial.admin : adminFromEnv(),
   };
   const view = (s: Session) => sessionView(s, deps.synthesize !== null);
+  const stats = new Stats(deps.admin ? deps.admin.backend.addCounts : null);
+  if (deps.admin) {
+    onUsage((t) => {
+      stats.add("aiCalls");
+      stats.add("aiInput", t.inputTokens);
+      stats.add("aiOutput", t.outputTokens);
+    });
+    setInterval(() => void stats.flush(), FLUSH_MS).unref();
+  }
   const scenarios = loadScenarios();
   const app = express();
+  /** 서버가 꺼지기 전에 index.ts가 부른다 */
+  app.locals.flushStats = () => stats.flush();
   // Render 같은 곳에서는 프록시 뒤에 있으므로, 사용자 IP는 X-Forwarded-For의 첫 프록시 값으로 본다
   app.set("trust proxy", 1);
   const limit = (kind: Parameters<RateLimiter["middleware"]>[0]) => deps.limiter.middleware(kind);
@@ -233,6 +245,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
       state: initState(staged, goal.target),
       history: [{ speaker: "counterpart", text: staged.openingLine }],
     });
+    stats.start(scenario.id);
     res.status(201).json(view(session));
   });
 
@@ -312,6 +325,8 @@ export function createApp(partial: Partial<AppDeps> = {}) {
         after: result.state,
       });
 
+      if (result.state.ended && s.attempt === 1) stats.add("finishes");
+
       const out: TurnResponse = {
         reply: line.text,
         turn: result.state.turn,
@@ -367,6 +382,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
       if (e instanceof RewindError) throw new HttpError(409, e.message);
       throw e;
     }
+    stats.add("rewinds");
     res.json(view(s));
   });
 
@@ -382,6 +398,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
   // 실전 대본 카드: 사용자가 누를 때만 만든다 (AI 비용)
   app.post("/api/sessions/:id/card", limit("feedback"), async (req, res) => {
     const s = finished(req.params.id as string);
+    if (!s.card) stats.add("cards");
     const pending = (s.card ??= withUsage(s.usage, () => buildCard(s, deps.writeCard)));
     try {
       res.json(await pending);
@@ -422,6 +439,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
         safetyStop: null,
         busy: false,
       };
+      stats.add("swaps");
       res.status(201).json(swapView(s, s.swap));
     } catch (e) {
       console.error("[swap] 시작 실패:", e instanceof Error ? e.message : e);
@@ -482,6 +500,15 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     }
   });
 
+  // 음성 통화는 브라우저에서만 일어나므로, 켰다는 사실만 알려 준다 (대화마다 한 번만 센다)
+  app.post("/api/sessions/:id/call", limit("rewind"), (req, res) => {
+    const s = deps.store.get(req.params.id as string);
+    if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
+    if (!s.callCounted) stats.add("calls");
+    s.callCounted = true;
+    res.json({ ok: true });
+  });
+
   // 상대 대사를 음성으로. 이 대화에 실제로 나온 상대 대사(번호로 지정)만 읽는다: 아무 문장이나 읽히는 데 키가 쓰이지 않게.
   app.get("/api/sessions/:id/speech/:index", limit("speech"), async (req, res) => {
     if (!deps.synthesize) throw new HttpError(404, "음성 기능이 꺼져 있습니다");
@@ -506,6 +533,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
       }
       s.usage.ttsCalls += 1;
       s.usage.ttsChars += line.text.length;
+      stats.add("ttsChars", line.text.length);
       // 다시 듣기용으로 최근 몇 개만 기억한다 (메모리 절약)
       s.speech.set(key, audio);
       while (s.speech.size > 3) s.speech.delete(s.speech.keys().next().value!);
@@ -515,7 +543,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     res.send(audio);
   });
 
-  app.use("/api/admin", limit("admin"), adminRouter(deps.admin, (status, message) => new HttpError(status, message)));
+  app.use("/api/admin", limit("admin"), adminRouter(deps.admin, (status, message) => new HttpError(status, message), stats, () => deps.limiter.aiToday()));
 
   app.use("/api", (_req, _res, next) => next(new HttpError(404, "없는 주소입니다")));
 

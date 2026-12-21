@@ -1951,6 +1951,81 @@ html.snap {
   align-self: flex-start;
   margin-left: -12px;
 }
+.tabs {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 14px;
+  background: var(--soft);
+}
+.tabs button {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--sub);
+  font-weight: 700;
+}
+.tabs button[aria-pressed="true"] {
+  background: var(--bg);
+  color: var(--ink);
+  box-shadow: 0 0 0 2px var(--brand);
+}
+.dashboard {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.dashboard > h3 {
+  margin: 12px 0 0;
+}
+.dashboard > p {
+  margin: 0;
+}
+.scores.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+.scores.three .score {
+  padding: 12px;
+}
+.scores.three .big {
+  font-size: 1.25rem;
+}
+.dashboard .score small {
+  color: var(--sub);
+}
+.table-wrap {
+  overflow-x: auto;
+}
+.dashboard table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.dashboard th,
+.dashboard td {
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--line);
+  text-align: right;
+}
+.dashboard th:first-child {
+  text-align: left;
+}
+.dashboard dl {
+  margin: 0;
+}
+.dashboard dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 6px 0;
+}
+.dashboard dd {
+  margin: 0;
+  font-weight: 700;
+  text-align: right;
+}
 .admin-list {
   list-style: none;
   margin: 0;

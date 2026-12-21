@@ -4,7 +4,8 @@
 
 import { cert, initializeApp } from "firebase-admin/app";
 import { getAuth, type UserRecord } from "firebase-admin/auth";
-import { getFirestore } from "firebase-admin/firestore";
+import { FieldValue, getFirestore } from "firebase-admin/firestore";
+import type { Counts } from "../../shared/adminStats";
 import type { AdminUser } from "../../shared/admin";
 
 export interface AdminBackend {
@@ -18,6 +19,12 @@ export interface AdminBackend {
   getUser(uid: string): Promise<AdminUser | null>;
   /** 저장된 기록 문서 (없으면 null) */
   getRecord(uid: string): Promise<unknown>;
+  /** 대시보드용: 회원과 기록을 한도까지 모두 읽는다 */
+  allUsers(): Promise<{ users: AdminUser[]; partial: boolean }>;
+  allRecords(): Promise<unknown[]>;
+  /** 날짜별 익명 횟수를 더한다 / 읽는다 (없는 날은 null) */
+  addCounts(day: string, delta: Counts): Promise<void>;
+  getCounts(days: string[]): Promise<unknown[]>;
   /** 기록을 지운 뒤 계정을 지운다 */
   deleteUser(uid: string): Promise<void>;
 }
@@ -29,13 +36,15 @@ export interface AdminDeps {
 }
 
 const PAGE = 200;
+/** 대시보드에서 한 번에 읽는 회원 수 한도 (Firestore 무료 읽기: 하루 5만) */
+const MAX_ALL = 2000;
 
 const toUser = (u: UserRecord): AdminUser => ({
   uid: u.uid,
   name: u.displayName ?? null,
   email: u.email ?? null,
   createdAt: u.metadata.creationTime ?? null,
-  lastSignInAt: u.metadata.lastSignInTime ?? null,
+  lastActiveAt: u.metadata.lastRefreshTime ?? u.metadata.lastSignInTime ?? null,
 });
 
 /** 이메일 하나만 받는다. 여러 개이거나 이메일 모양이 아니면 null (기능이 꺼진다) */
@@ -69,6 +78,34 @@ export function adminFromEnv(env: NodeJS.ProcessEnv = process.env): AdminDeps | 
       async getRecord(uid) {
         const s = await doc(uid).get();
         return s.exists ? s.data() : null;
+      },
+      async allUsers() {
+        const users: AdminUser[] = [];
+        let token: string | undefined;
+        do {
+          const r = await auth.listUsers(1000, token);
+          users.push(...r.users.map(toUser));
+          token = r.pageToken;
+        } while (token && users.length < MAX_ALL);
+        return { users, partial: token !== undefined };
+      },
+      async allRecords() {
+        const s = await getFirestore(app).collection("users").select("progress").limit(MAX_ALL).get();
+        return s.docs.map((d) => d.data());
+      },
+      async addCounts(day, delta) {
+        const { scenarios, ...counts } = delta;
+        const inc = (o: Record<string, number>) =>
+          Object.fromEntries(Object.entries(o).map(([k, v]) => [k, FieldValue.increment(v)]));
+        await getFirestore(app)
+          .collection("stats")
+          .doc(day)
+          .set({ ...inc(counts), ...(scenarios ? { scenarios: inc(scenarios) } : {}) }, { merge: true });
+      },
+      async getCounts(days) {
+        const db = getFirestore(app);
+        const s = await db.getAll(...days.map((d) => db.collection("stats").doc(d)));
+        return s.map((d) => (d.exists ? d.data() : null));
       },
       async deleteUser(uid) {
         await doc(uid).delete();

@@ -2,15 +2,20 @@ import { describe, expect, it } from "vitest";
 import request from "supertest";
 import { createApp } from "../server/app";
 import { adminFromEnv, parseAdminEmail, type AdminBackend } from "../server/admin/firebase";
+import { Stats } from "../server/admin/stats";
+import { dayKey, lastDays, memberSummary, stageSummary, type Counts } from "../shared/adminStats";
+import { neutralJudgment } from "../server/engine/judgment";
+import { recordUsage } from "../server/llm/usage";
 import type { AdminUser } from "../shared/admin";
 
-const user = (uid: string, email: string): AdminUser => ({ uid, email, name: uid, createdAt: null, lastSignInAt: null });
+const user = (uid: string, email: string): AdminUser => ({ uid, email, name: uid, createdAt: null, lastActiveAt: null });
 
 const now = () => Date.now() / 1000;
 
 function setup(authTime = now()) {
   const users = [user("boss", "boss@example.com"), user("u1", "u1@example.com")];
   const calls: string[] = [];
+  const saved: [string, Counts][] = [];
   const backend: AdminBackend = {
     verify: async (t) => {
       if (t === "unverified") return { uid: "x", email: null, authTime };
@@ -21,14 +26,24 @@ function setup(authTime = now()) {
     listUsers: async (p) => (calls.push(`list:${p ?? ""}`), { users, next: p ? null : "p2" }),
     getUser: async (uid) => users.find((x) => x.uid === uid) ?? null,
     getRecord: async (uid) => (uid === "u1" ? { progress: { salary: 2 }, collection: {}, secret: "x" } : null),
+    allUsers: async () => (calls.push("all"), { users, partial: false }),
+    allRecords: async () => [{ progress: { salary: 2 } }, null],
+    addCounts: async (day, d) => void saved.push([day, d]),
+    getCounts: async (days) => days.map((d) => { const m = saved.filter((x) => x[0] === d); return m.length ? m.at(-1)![1] : null; }),
     deleteUser: async (uid) => void calls.push(`delete:${uid}`),
   };
-  const app = createApp({ admin: { backend, email: "boss@example.com" } });
+  const app = createApp({
+    judge: async () => ({ judgment: { ...neutralJudgment(), retreated: true }, fallback: false, cached: false }),
+    act: async () => {
+      recordUsage("actor", { inputTokens: 1_000_000, outputTokens: 0, thinkingTokens: 0 });
+      return { text: "네.", source: "llm", violations: [] };
+    },
+    admin: { backend, email: "boss@example.com" } });
   const as = (token: string | null, method: "get" | "delete", path: string) => {
     const r = request(app)[method](`/api/admin${path}`);
     return token ? r.set("Authorization", `Bearer ${token}`) : r;
   };
-  return { as, calls };
+  return { as, calls, saved, app };
 }
 
 describe("관리자 권한", () => {
@@ -56,7 +71,7 @@ describe("관리자 권한", () => {
 
   it("모든 주소를 비로그인 401, 일반 사용자·구글 로그인이 아닌 계정 403으로 막고 아무 일도 하지 않는다", async () => {
     const { as, calls } = setup();
-    for (const [m, p] of [["get", "/me"], ["get", "/users"], ["get", "/users/u1"], ["delete", "/users/u1"]] as const) {
+    for (const [m, p] of [["get", "/me"], ["get", "/users"], ["get", "/overview"], ["get", "/users/u1"], ["delete", "/users/u1"]] as const) {
       await as(null, m, p).expect(401);
       await as("forged", m, p).expect(401);
       await as("u1", m, p).expect(403);
@@ -88,5 +103,58 @@ describe("관리자 기능", () => {
     expect(calls).toEqual([]);
     await as("boss", "delete", "/users/u1").expect(200);
     expect(calls).toEqual(["delete:u1"]);
+  });
+});
+
+describe("대시보드", () => {
+  it("대화 횟수·완료·비용을 세고, 발언은 담지 않는다. 회원 전체 읽기는 5분 동안 한 번만", async () => {
+    const { as, calls, saved, app } = setup();
+    const start = () => request(app).post("/api/sessions").send({ scenarioId: "salary", personality: "rulebook", goalIndex: 0 }).expect(201);
+    const url = `/api/sessions/${(await start()).body.sessionId}`;
+    await start();
+    await request(app).post(`${url}/call`).expect(200);
+    await request(app).post(`${url}/call`).expect(200);
+    await request(app).post(`${url}/turns`).send({ text: "비밀 발언 어쩔 수 없죠" }).expect(200);
+    await request(app).post(`${url}/rewind`).send({ turn: 1 }).expect(200);
+    await request(app).post(`${url}/turns`).send({ text: "비밀 발언 어쩔 수 없죠" }).expect(200);
+    const r = (await as("boss", "get", "/overview").expect(200)).body;
+    const today = r.days.at(-1);
+    expect(r.days).toHaveLength(7);
+    // 되감은 시도는 완료로 다시 세지 않고, 통화는 대화마다 한 번
+    expect(today.counts).toMatchObject({ starts: 2, finishes: 1, rewinds: 1, calls: 1, aiCalls: 2, aiInput: 2_000_000 });
+    expect(today.scenarios).toEqual({ salary: 2 });
+    expect(today.costUsd).toBeCloseTo(3);
+    expect(r.members.total).toBe(2);
+    expect(r.stages).toEqual([{ scenarioId: "salary", reached: [1, 1, 0] }]);
+    expect(JSON.stringify([saved, r])).not.toContain("비밀");
+    await as("boss", "get", "/overview").expect(200);
+    expect(calls.filter((c) => c === "all")).toHaveLength(1);
+  });
+
+  it("저장에 실패하면 잃지 않고 다음에 다시 저장한다. 직접 만든 상황은 custom으로만 센다", async () => {
+    const saved: Counts[] = [];
+    let fail = true;
+    const s = new Stats(async (_d, c) => {
+      if (fail) throw new Error("down");
+      saved.push(c);
+    });
+    s.start("custom-abc");
+    await s.flush();
+    s.start("custom-def");
+    fail = false;
+    await s.flush();
+    await s.flush();
+    expect(saved).toEqual([{ starts: 2, scenarios: { custom: 2 } }]);
+  });
+
+  it("날짜는 한국 시간, 7일 안의 가입·접속, 단계는 아래 단계도 함께 센다", () => {
+    const now = Date.parse("2026-12-21T15:30:00Z");
+    expect(dayKey(now)).toBe("2026-12-22");
+    expect(lastDays(now, 2)).toEqual(["2026-12-21", "2026-12-22"]);
+    const u = { ...user("a", "a@example.com"), createdAt: "2026-12-01T00:00:00Z", lastActiveAt: "2026-12-20T00:00:00Z" };
+    expect(memberSummary([u], true, now)).toEqual({ total: 1, newWeek: 0, activeWeek: 1, partial: true });
+    expect(stageSummary([{ progress: { a: 3 }, collection: {} }, { progress: { a: 1 }, collection: {} }])).toEqual([
+      { scenarioId: "a", reached: [2, 1, 1] },
+    ]);
   });
 });

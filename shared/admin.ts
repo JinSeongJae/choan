@@ -5,7 +5,8 @@ export interface AdminUser {
   name: string | null;
   email: string | null;
   createdAt: string | null;
-  lastSignInAt: string | null;
+  /** 마지막으로 접속한 때 (로그인 상태로 다시 연 것 포함) */
+  lastActiveAt: string | null;
 }
 export interface AdminUserList {
   users: AdminUser[];

@@ -149,6 +149,8 @@ export function Chat({
     setError(null);
     setDraft("");
     setCall(true);
+    // 횟수만 센다. 실패해도 통화에는 영향이 없다
+    api.callStarted(initial.sessionId).catch(() => {});
   }
   function endCall() {
     callRef.current = false;

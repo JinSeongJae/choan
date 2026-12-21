@@ -4,6 +4,7 @@ import type { PublicScenario } from "../../shared/types";
 import { PERSONALITIES, type PersonalityId } from "../../shared/personalities";
 import { freshIdToken, idToken } from "../account";
 import { api } from "../api";
+import { AdminDashboard } from "./AdminDashboard";
 
 const day = (s: string | null) => (s ? new Date(s).toLocaleDateString("ko-KR") : "-");
 
@@ -11,6 +12,7 @@ const day = (s: string | null) => (s ? new Date(s).toLocaleDateString("ko-KR") :
 export function Admin() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [next, setNext] = useState<string | null>(null);
+  const [tab, setTab] = useState<"stats" | "users">("stats");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<AdminUser | null>(null);
   const [busy, setBusy] = useState(true);
@@ -51,6 +53,18 @@ export function Admin() {
   return (
     <section className="admin" aria-labelledby="admin-title">
       <h2 id="admin-title">관리자</h2>
+      <div className="tabs" role="group" aria-label="보기">
+        <button type="button" aria-pressed={tab === "stats"} onClick={() => setTab("stats")}>
+          한눈에 보기
+        </button>
+        <button type="button" aria-pressed={tab === "users"} onClick={() => setTab("users")}>
+          가입자
+        </button>
+      </div>
+      {tab === "stats" ? (
+        <AdminDashboard />
+      ) : (
+        <>
       <p className="muted">
         가입자 {users.length}명{next ? " 이상" : ""}
       </p>
@@ -74,7 +88,7 @@ export function Admin() {
                 <strong>{u.name ?? "이름 없음"}</strong>
                 <small>{u.email ?? u.uid}</small>
                 <small>
-                  가입 {day(u.createdAt)} · 최근 로그인 {day(u.lastSignInAt)}
+                  가입 {day(u.createdAt)} · 최근 접속 {day(u.lastActiveAt)}
                 </small>
               </span>
               <span className="chev" aria-hidden="true">
@@ -92,6 +106,8 @@ export function Admin() {
         <button type="button" className="secondary wide" disabled={busy} onClick={() => void load(next)}>
           더 불러오기
         </button>
+      )}
+        </>
       )}
     </section>
   );
@@ -142,7 +158,7 @@ function Detail({ user, onBack, onDeleted }: { user: AdminUser; onBack: () => vo
       <p className="muted">
         {user.email ?? "이메일 없음"}
         <br />
-        가입 {day(user.createdAt)} · 최근 로그인 {day(user.lastSignInAt)}
+        가입 {day(user.createdAt)} · 최근 접속 {day(user.lastActiveAt)}
       </p>
       {!detail && !error && <p aria-busy="true">기록을 불러오는 중…</p>}
       {detail && !detail.hasRecord && <p className="card">저장된 기록이 없어요.</p>}

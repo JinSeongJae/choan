@@ -1,5 +1,6 @@
 // 브라우저는 우리 서버(/api)만 부른다. LLM 키나 숨은 조건은 브라우저에 없다.
 import type { AdminUserDetail, AdminUserList } from "../shared/admin";
+import type { AdminOverview } from "../shared/adminStats";
 import type { ScriptCard } from "../shared/card";
 import type {
   CustomScenarioRequest,
@@ -43,6 +44,7 @@ const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
 export const api = {
   admin: {
+    overview: (token: string) => call<AdminOverview>("/admin/overview", { headers: bearer(token) }),
     users: (token: string, page?: string) =>
       call<AdminUserList>(`/admin/users${page ? `?page=${encodeURIComponent(page)}` : ""}`, { headers: bearer(token) }),
     user: (token: string, uid: string) => call<AdminUserDetail>(`/admin/users/${uid}`, { headers: bearer(token) }),
@@ -58,6 +60,7 @@ export const api = {
   rewind: (id: string, turn: number) =>
     call<SessionView>(`/sessions/${id}/rewind`, { method: "POST", body: JSON.stringify({ turn }) }),
   feedback: (id: string) => call<FeedbackReport>(`/sessions/${id}/feedback`),
+  callStarted: (id: string) => call<{ ok: true }>(`/sessions/${id}/call`, { method: "POST" }),
   card: (id: string) => call<ScriptCard>(`/sessions/${id}/card`, { method: "POST" }),
   swapStart: (id: string) => call<SwapView>(`/sessions/${id}/swap`, { method: "POST" }),
   swapTurn: (id: string, text: string) =>

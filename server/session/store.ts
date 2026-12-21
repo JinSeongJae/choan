@@ -55,6 +55,8 @@ export interface Session {
   usage: Usage;
   /** 최근 만든 상대 대사 음성 몇 개 (다시 듣기용) */
   speech: Map<string, Buffer>;
+  /** 음성 통화를 쓴 것으로 이미 셌는가 */
+  callCounted?: boolean;
   /** 턴 처리 중이면 true (같은 세션에 동시 요청 막기) */
   busy: boolean;
   createdAt: number;

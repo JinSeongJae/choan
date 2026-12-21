@@ -76,6 +76,12 @@ export class RateLimiter {
     return null;
   }
 
+  /** 서버가 켜진 뒤 센 오늘의 AI 요청과 하루 한도 */
+  aiToday(): { used: number; max: number } {
+    const today = new Date(this.now()).toISOString().slice(0, 10);
+    return { used: today === this.day ? this.aiCalls : 0, max: this.opts.dailyAiCalls };
+  }
+
   middleware(kind: LimitKind) {
     return (req: Request, res: Response, next: NextFunction) => {
       const msg = this.check(kind, req.ip ?? "unknown");

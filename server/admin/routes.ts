@@ -3,6 +3,9 @@
 import { Router, type Request } from "express";
 import { parseRecords } from "../../shared/records";
 import type { AdminUserDetail, AdminUserList } from "../../shared/admin";
+import { lastDays, memberSummary, stageSummary, toDayStats, type AdminOverview } from "../../shared/adminStats";
+import { costUsd } from "../llm/usage";
+import type { Stats } from "./stats";
 import type { AdminDeps } from "./firebase";
 
 type Fail = (status: number, message: string) => Error;
@@ -10,7 +13,12 @@ type Fail = (status: number, message: string) => Error;
 const FRESH_SEC = 5 * 60;
 const UID = /^[A-Za-z0-9_-]{1,128}$/;
 
-export function adminRouter(admin: AdminDeps | null, fail: Fail): Router {
+export function adminRouter(
+  admin: AdminDeps | null,
+  fail: Fail,
+  stats: Stats,
+  limit: () => AdminOverview["limit"],
+): Router {
   const r = Router();
   if (!admin) return r;
   const { backend, email } = admin;
@@ -41,6 +49,32 @@ export function adminRouter(admin: AdminDeps | null, fail: Fail): Router {
     res.json({ admin: true });
   });
 
+  // 회원·기록 전체 읽기는 5분 동안 기억한다 (새로 고침을 눌러도 Firestore 읽기가 늘지 않게)
+  let cached: { at: number; members: AdminOverview["members"]; stages: AdminOverview["stages"] } | null = null;
+  r.get("/overview", async (_req, res) => {
+    const now = Date.now();
+    await stats.flush();
+    if (!cached || now - cached.at > 5 * 60_000) {
+      const [all, records] = await Promise.all([backend.allUsers(), backend.allRecords()]);
+      cached = {
+        at: now,
+        members: memberSummary(all.users, all.partial, now),
+        stages: stageSummary(records.map(parseRecords)),
+      };
+    }
+    const days = lastDays(now);
+    const raw = await backend.getCounts(days);
+    const cost = (inputTokens: number, outputTokens: number) =>
+      costUsd({ calls: 0, inputTokens, outputTokens, thinkingTokens: 0 });
+    const body: AdminOverview = {
+      members: cached.members,
+      stages: cached.stages,
+      days: days.map((d, i) => toDayStats(d, raw[i], cost)),
+      limit: limit(),
+    };
+    res.json(body);
+  });
+
   r.get("/users", async (req, res) => {
     const page = typeof req.query.page === "string" && req.query.page ? req.query.page : undefined;
     const body: AdminUserList = await backend.listUsers(page);
@@ -64,6 +98,7 @@ export function adminRouter(admin: AdminDeps | null, fail: Fail): Router {
       throw fail(409, "관리자 계정은 여기서 지울 수 없어요");
     }
     await backend.deleteUser(uid);
+    cached = null;
     // 누가 누구를 지웠는지 번호로만 남긴다 (이름·이메일은 남기지 않음)
     console.log(`[admin] 사용자 삭제: ${uid} (관리자 ${res.locals.adminUid})`);
     res.json({ ok: true });

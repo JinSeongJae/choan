@@ -1,6 +1,6 @@
 # ERD: 계정에 저장하는 기록
 
-Firestore(NoSQL)를 씁니다. 실제 컬렉션은 `users` 하나이고, 도감 카드와 도전 단계는 **사용자 문서 안에 map으로 들어 있습니다**. 아래 그림은 관계를 보기 쉽게 나눠 그린 것입니다.
+Firestore(NoSQL)를 씁니다. 사용자 기록 컬렉션은 `users` 하나이고, 도감 카드와 도전 단계는 **사용자 문서 안에 map으로 들어 있습니다**. 아래 그림은 관계를 보기 쉽게 나눠 그린 것입니다.
 
 ```mermaid
 erDiagram
@@ -33,6 +33,17 @@ erDiagram
         int stage "달성한 최고 단계, map의 값"
     }
 ```
+
+## 익명 통계: `stats`
+
+`users`와 연결되지 않는 별도 컬렉션입니다. 문서 하나가 하루(한국 날짜, 예: `2026-12-21`)이고 횟수만 담습니다. 서버만 쓰고, 관리자 화면에서만 봅니다.
+
+| 필드 | 뜻 |
+|---|---|
+| starts, finishes, rewinds | 대화 시작, 끝까지 함, 되감기 |
+| cards, swaps, calls | 대본 카드, 역할 바꾸기, 음성 통화 |
+| scenarios | 상황별 시작 횟수 (map) |
+| aiCalls, aiInput, aiOutput, ttsChars | AI 호출·토큰, 음성 글자 수 |
 
 ## CRUD
 

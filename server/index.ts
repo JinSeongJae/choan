@@ -38,3 +38,10 @@ app.listen(config.port, host, () => {
     `서버: http://${host}:${config.port}  (${isProd ? "배포" : "개발"}, 공급자 ${config.provider}, 판정 ${config.models.judge}, 연기 ${config.models.actor})`,
   );
 });
+
+// Render는 배포하거나 재울 때 SIGTERM을 보낸다. 아직 저장하지 않은 통계를 저장하고 끈다 (최대 5초)
+process.once("SIGTERM", () => {
+  const flush = (app.locals.flushStats as () => Promise<void>)();
+  const timeout = new Promise((r) => setTimeout(r, 5000));
+  void Promise.race([flush, timeout]).finally(() => process.exit(0));
+});
