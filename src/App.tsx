@@ -6,7 +6,9 @@ import { Chat } from "./screens/Chat";
 import { Swap } from "./screens/Swap";
 import { Result } from "./screens/Result";
 import { Collection } from "./screens/Collection";
+import { Admin } from "./screens/Admin";
 import { Account } from "./screens/Account";
+import { useTheme } from "./theme";
 import { useAccount } from "./account";
 import { api } from "./api";
 import { setSoundPrefs, useSoundPrefs } from "./sound";
@@ -19,7 +21,8 @@ type Screen =
   | { name: "result"; session: SessionView }
   | { name: "swap"; session: SessionView; report: FeedbackReport }
   | { name: "collection" }
-  | { name: "account" };
+  | { name: "account" }
+  | { name: "admin" };
 
 export function App() {
   const [screen, setScreen] = useState<Screen>({ name: "intro" });
@@ -28,6 +31,7 @@ export function App() {
   const toCollection = () => setScreen({ name: "collection" });
   const toAccount = () => setScreen({ name: "account" });
   const sound = useSoundPrefs();
+  const [theme, toggleTheme] = useTheme();
   const account = useAccount();
   useMusic(sceneFor(screen.name));
 
@@ -56,6 +60,15 @@ export function App() {
         <div className="header-actions">
           <button
             type="button"
+            className="icon-button plain"
+            aria-label={theme === "dark" ? "밝은 화면으로 바꾸기" : "어두운 화면으로 바꾸기"}
+            title={theme === "dark" ? "밝은 화면으로 바꾸기" : "어두운 화면으로 바꾸기"}
+            onClick={toggleTheme}
+          >
+            <span aria-hidden="true">{theme === "dark" ? "☀️" : "🌙"}</span>
+          </button>
+          <button
+            type="button"
             className={`icon-button plain music-toggle${sound.music ? "" : " off"}`}
             aria-pressed={sound.music}
             aria-label={sound.music ? "배경음악·효과음 끄기" : "배경음악·효과음 켜기"}
@@ -66,7 +79,8 @@ export function App() {
           </button>
           {screen.name !== "collection" && screen.name !== "chat" && screen.name !== "swap" && (
             <button type="button" className="header-link" onClick={toCollection}>
-              <span aria-hidden="true">📖 </span>도감
+              <span aria-hidden="true">📖 </span>
+              <span className="label">도감</span>
             </button>
           )}
           {screen.name !== "chat" &&
@@ -119,7 +133,8 @@ export function App() {
           />
         )}
         {screen.name === "collection" && <Collection key={account.recordsVersion} onPractice={toSetup} />}
-        {screen.name === "account" && <Account onDone={toIntro} />}
+        {screen.name === "account" && <Account onDone={toIntro} onAdmin={() => setScreen({ name: "admin" })} />}
+        {screen.name === "admin" && account.admin && <Admin />}
       </main>
     </div>
   );

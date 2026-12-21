@@ -18,6 +18,11 @@
   --ok: #0c8a4f;
   --no: #d22030;
   --focus: #2563eb;
+  /* 흰 글자가 올라가는 바탕 (글자색과 따로 둔다: 어두운 화면에서 글자색은 밝아지기 때문) */
+  --brand-hover: #5236e0;
+  --no-bg: #d22030;
+  --tag-bg: #191f28;
+  color-scheme: light;
   --radius: 16px;
   --bar-h: 56px;
   font-family: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
@@ -27,6 +32,26 @@
   word-break: keep-all;
   -webkit-font-smoothing: antialiased;
   -webkit-text-size-adjust: 100%;
+}
+
+/* 어두운 화면 (src/theme.ts가 html에 data-theme을 붙인다) */
+:root[data-theme="dark"] {
+  --bg: #14161b;
+  --soft: #20232b;
+  --soft-2: #2c303a;
+  --ink: #eef0f4;
+  --sub: #b9c0cb;
+  --muted: #949dab;
+  --line: #363b47;
+  --brand: #7358ff;
+  --brand-dark: #b9abff;
+  --brand-soft: #2a2546;
+  --ok: #4ccb8f;
+  --no: #ff8b94;
+  --focus: #7fb0ff;
+  --brand-hover: #6247ee;
+  --tag-bg: #454b59;
+  color-scheme: dark;
 }
 
 * {
@@ -91,9 +116,9 @@ h2[tabindex="-1"]:focus {
   display: flex;
   align-items: center;
   padding: 0 12px;
-  background: #fff;
+  background: var(--bg);
   /* 회색 장면 위에서도 막대가 화면 끝까지 */
-  box-shadow: 0 0 0 100vmax #fff;
+  box-shadow: 0 0 0 100vmax var(--bg);
   clip-path: inset(0 -100vmax);
 }
 .app-header h1 {
@@ -131,7 +156,7 @@ h2[tabindex="-1"]:focus {
   color: #fff;
 }
 .primary:hover:not(:disabled) {
-  background: var(--brand-dark);
+  background: var(--brand-hover);
 }
 .secondary {
   background: var(--soft);
@@ -193,7 +218,7 @@ h2[tabindex="-1"]:focus {
   background: var(--soft-2);
 }
 .icon-button.on {
-  background: var(--no);
+  background: var(--no-bg);
   color: #fff;
 }
 .send-button {
@@ -217,7 +242,7 @@ h2[tabindex="-1"]:focus {
   gap: 8px;
   margin: auto -20px 0;
   padding: 12px 20px calc(12px + env(safe-area-inset-bottom));
-  background: linear-gradient(rgba(255, 255, 255, 0), #fff 18px);
+  background: linear-gradient(transparent, var(--bg) 18px);
 }
 
 /* ---------- 공통 글 ---------- */
@@ -367,7 +392,7 @@ h2[tabindex="-1"]:focus {
   place-items: center;
   border-radius: 50%;
   border: 2px solid var(--line);
-  background: #fff;
+  background: var(--bg);
   font-weight: 800;
   font-size: 0.9rem;
 }
@@ -378,7 +403,7 @@ h2[tabindex="-1"]:focus {
 }
 .option-link {
   border: 2px dashed var(--line);
-  background: #fff;
+  background: var(--bg);
 }
 .chev {
   font-size: 1.6rem;
@@ -418,7 +443,7 @@ h2[tabindex="-1"]:focus {
 .composer textarea:focus {
   outline: none;
   border-color: var(--brand);
-  background: #fff;
+  background: var(--bg);
 }
 .field .count {
   align-self: flex-end;
@@ -474,7 +499,7 @@ h2[tabindex="-1"]:focus {
   gap: 8px;
   margin: -8px -20px 8px;
   padding: 6px 8px 6px 20px;
-  background: rgba(255, 255, 255, 0.95);
+  background: color-mix(in srgb, var(--bg) 95%, transparent);
   backdrop-filter: blur(10px);
   border-bottom: 1px solid var(--line);
 }
@@ -532,7 +557,7 @@ h2[tabindex="-1"]:focus {
   padding: 6px;
   list-style: none;
   border-radius: 14px;
-  background: #fff;
+  background: var(--bg);
   box-shadow: 0 10px 30px rgba(25, 31, 40, 0.16), 0 0 0 1px var(--line);
 }
 .menu-list button {
@@ -662,7 +687,7 @@ h2[tabindex="-1"]:focus {
   min-height: 112px;
   padding: 26px 18px 16px;
   border-radius: 18px;
-  background: rgba(255, 255, 255, 0.97);
+  background: color-mix(in srgb, var(--bg) 97%, transparent);
   box-shadow: 0 8px 28px rgba(25, 31, 40, 0.12), 0 0 0 1px var(--line);
 }
 .nametag {
@@ -671,7 +696,7 @@ h2[tabindex="-1"]:focus {
   left: 16px;
   padding: 3px 14px;
   border-radius: 999px;
-  background: var(--ink);
+  background: var(--tag-bg);
   color: #fff;
   font-weight: 700;
   font-size: 0.9rem;
@@ -768,7 +793,7 @@ h2[tabindex="-1"]:focus {
   border-bottom-left-radius: 4px;
 }
 .messages.backlog .msg.counterpart {
-  background: #fff;
+  background: var(--bg);
 }
 .msg.user {
   align-self: flex-end;
@@ -792,7 +817,7 @@ h2[tabindex="-1"]:focus {
   z-index: 10;
   margin: auto -20px 0;
   padding: 10px 16px calc(10px + env(safe-area-inset-bottom));
-  background: #fff;
+  background: var(--bg);
   border-top: 1px solid var(--line);
 }
 .input-row {
@@ -835,7 +860,7 @@ h2[tabindex="-1"]:focus {
   margin-top: 12px;
   padding: 20px;
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--bg);
   box-shadow: 0 0 0 2px var(--ink);
 }
 .safety h2 {
@@ -951,7 +976,7 @@ h2[tabindex="-1"]:focus {
   display: grid;
   place-items: center;
   border-radius: 5px;
-  background: #fff;
+  background: var(--bg);
   font-size: 0.75rem;
   color: var(--brand-dark);
 }
@@ -972,7 +997,7 @@ h2[tabindex="-1"]:focus {
   flex-direction: column;
   padding: 10px 14px;
   border-radius: 12px;
-  background: #fff;
+  background: var(--bg);
 }
 .compare li.current {
   box-shadow: 0 0 0 2px var(--brand);
@@ -1009,7 +1034,7 @@ h2[tabindex="-1"]:focus {
 .thoughts li {
   padding: 10px 14px;
   border-radius: 16px;
-  background: #fff;
+  background: var(--bg);
   font-style: italic;
   animation: rise 0.5s ease-out both;
 }
@@ -1104,7 +1129,7 @@ h2[tabindex="-1"]:focus {
   display: inline-block;
   padding: 1px 10px;
   border-radius: 999px;
-  background: #fff;
+  background: var(--bg);
   font-size: 0.8rem;
   font-weight: 700;
   color: var(--brand-dark);
@@ -1113,7 +1138,7 @@ h2[tabindex="-1"]:focus {
   margin: 4px 18px 8px;
   padding: 10px 14px;
   border-radius: 12px;
-  background: #fff;
+  background: var(--bg);
   font-weight: 600;
 }
 .moment p {
@@ -1254,7 +1279,7 @@ html.snap {
   align-items: flex-start;
   padding: 16px;
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--bg);
 }
 .points li > span {
   font-size: 1.8rem;
@@ -1314,7 +1339,7 @@ html.snap {
 .reveal-demo li {
   padding: 14px 16px;
   border-radius: 14px;
-  background: #fff;
+  background: var(--bg);
   font-weight: 600;
 }
 .reveal-demo .mark {
@@ -1341,7 +1366,7 @@ html.snap {
   flex-direction: column;
   padding: 16px;
   border-radius: var(--radius);
-  background: #fff;
+  background: var(--bg);
 }
 .attempts li.best {
   box-shadow: 0 0 0 2px var(--brand);
@@ -1407,11 +1432,11 @@ html.snap {
 }
 .option.locked {
   cursor: not-allowed;
-  background: #fff;
+  background: var(--bg);
   border: 2px dashed var(--line);
 }
 .option.locked:hover {
-  background: #fff;
+  background: var(--bg);
 }
 .option.locked .option-text strong {
   color: var(--muted);
@@ -1527,7 +1552,7 @@ html.snap {
   padding: 14px 16px;
 }
 .ccard.locked {
-  background: #fff;
+  background: var(--bg);
   border: 2px dashed var(--line);
   color: var(--muted);
 }
@@ -1614,7 +1639,7 @@ html.snap {
   margin: 0;
 }
 .primary.danger {
-  background: var(--no);
+  background: var(--no-bg);
 }
 .primary.danger:hover:not(:disabled) {
   background: #b01a28;
@@ -1844,7 +1869,7 @@ html.snap {
 }
 .script-card .hint {
   margin: 16px 0 0;
-  background: #fff;
+  background: var(--bg);
 }
 .script-actions,
 .call-actions {
@@ -1910,4 +1935,76 @@ html.snap {
 }
 .call-actions button {
   padding: 0 12px;
+}
+
+/* ---------- 관리자 ---------- */
+.admin {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.admin h2,
+.admin > p {
+  margin: 0;
+}
+.admin > .text-button {
+  align-self: flex-start;
+  margin-left: -12px;
+}
+.admin-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.admin .option-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.admin .card ul {
+  margin: 0;
+  padding-left: 20px;
+}
+.admin .card li small {
+  display: block;
+  color: var(--sub);
+}
+
+/* 좁은 화면에서는 도감 글자를 숨기고 그림만 (읽어 주는 이름은 그대로) */
+@media (max-width: 420px) {
+  .app-header .brand {
+    padding: 0;
+    font-size: 0.95rem;
+    white-space: nowrap;
+  }
+  .header-actions {
+    gap: 0;
+  }
+  .header-actions .header-link {
+    min-width: 44px;
+    padding: 0 8px;
+  }
+  .header-link .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
+/* 회색 카드 안의 보조 버튼: 카드와 같은 색이면 버튼으로 보이지 않는다 */
+.card .secondary:not(:disabled) {
+  background: var(--bg);
+}
+.card .secondary:hover:not(:disabled) {
+  background: var(--soft-2);
+}
+
+/* 어두운 바탕에서 짙은 색 그림 글자(👤 등)가 묻히지 않게 */
+:root[data-theme="dark"] .header-link[aria-label="내 계정"] span,
+:root[data-theme="dark"] .habits h3 span[aria-hidden] {
+  filter: brightness(2.2);
 }

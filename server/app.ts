@@ -10,6 +10,8 @@ import type {
   SwapView,
   TurnResponse,
 } from "../shared/types";
+import { adminFromEnv, type AdminDeps } from "./admin/firebase";
+import { adminRouter } from "./admin/routes";
 import { firebaseConfigFromEnv } from "./firebase";
 import { initState, step } from "./engine/engine";
 import { resolveRules } from "./engine/rules";
@@ -58,6 +60,8 @@ export interface AppDeps {
   synthesize: Synthesizer | null;
   /** 로그인(Firebase) 설정 (없으면 로그인 기능을 끈다) */
   firebase: FirebaseWebConfig | null;
+  /** 관리자 기능 (서비스 계정 키나 관리자 이메일이 없으면 끈다) */
+  admin: AdminDeps | null;
 }
 
 export const MAX_UTTERANCE = 500;
@@ -112,6 +116,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     synthesize: ttsEnabled() ? googleSynthesize : null,
     firebase: firebaseConfigFromEnv(),
     ...partial,
+    admin: partial.admin !== undefined ? partial.admin : adminFromEnv(),
   };
   const view = (s: Session) => sessionView(s, deps.synthesize !== null);
   const scenarios = loadScenarios();
@@ -509,6 +514,8 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     res.set("Cache-Control", "private, max-age=3600");
     res.send(audio);
   });
+
+  app.use("/api/admin", limit("admin"), adminRouter(deps.admin, (status, message) => new HttpError(status, message)));
 
   app.use("/api", (_req, _res, next) => next(new HttpError(404, "없는 주소입니다")));
 

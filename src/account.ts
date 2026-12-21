@@ -20,6 +20,8 @@ export interface AccountState {
   status: AccountStatus;
   name: string | null;
   email: string | null;
+  /** 관리자 화면을 보여 줄지 (실제 권한은 서버가 요청마다 확인한다) */
+  admin: boolean;
   /** 저장 중 */
   busy: boolean;
   /** 사용자에게 보여 줄 마지막 오류 */
@@ -32,6 +34,7 @@ let state: AccountState = {
   status: "loading",
   name: null,
   email: null,
+  admin: false,
   busy: false,
   error: null,
   recordsVersion: 0,
@@ -120,6 +123,38 @@ async function syncWith(user: User) {
   set({ recordsVersion: state.recordsVersion + 1 });
 }
 
+/** 관리자인지 서버에 물어본다. 아니거나 실패하면 관리자 버튼을 보여 주지 않는다 */
+async function checkAdmin(user: User) {
+  try {
+    const res = await fetch("/api/admin/me", { headers: { Authorization: `Bearer ${await user.getIdToken()}` } });
+    if (res.ok && fb?.auth.currentUser?.uid === user.uid) set({ admin: true });
+  } catch {
+    // 일반 화면에는 영향이 없다
+  }
+}
+
+/** 관리자 API에 보낼 로그인 토큰 */
+export async function idToken(): Promise<string> {
+  const user = fb?.auth.currentUser;
+  if (!user) throw new Error("다시 로그인해 주세요");
+  return user.getIdToken();
+}
+
+/** 구글 로그인을 한 번 더 받고 새 토큰을 준다 (삭제용). 누른 자리에서 바로 불러야 팝업이 막히지 않는다 */
+export async function freshIdToken(): Promise<string> {
+  const user = fb?.auth.currentUser;
+  if (!fb || !user) throw new Error("다시 로그인해 주세요");
+  try {
+    const provider = new fb.A.GoogleAuthProvider();
+    // 로그인 상태여도 구글에서 다시 확인하게 한다
+    provider.setCustomParameters({ prompt: "login", ...(user.email ? { login_hint: user.email } : {}) });
+    await fb.A.reauthenticateWithPopup(user, provider);
+    return await user.getIdToken(true);
+  } catch (e) {
+    throw new Error(message(e));
+  }
+}
+
 async function init() {
   let config: ClientConfig;
   try {
@@ -143,10 +178,11 @@ async function init() {
   }
   fb.A.onAuthStateChanged(fb.auth, (user) => {
     if (!user) {
-      set({ status: "signedOut", name: null, email: null });
+      set({ status: "signedOut", name: null, email: null, admin: false });
       return;
     }
-    set({ status: "signedIn", name: user.displayName, email: user.email, busy: true, error: null });
+    set({ status: "signedIn", name: user.displayName, email: user.email, admin: false, busy: true, error: null });
+    void checkAdmin(user);
     syncWith(user)
       .catch((e: unknown) => set({ error: message(e) }))
       .finally(() => set({ busy: false }));

@@ -1,0 +1,211 @@
+import { useCallback, useEffect, useState } from "react";
+import type { AdminUser, AdminUserDetail } from "../../shared/admin";
+import type { PublicScenario } from "../../shared/types";
+import { PERSONALITIES, type PersonalityId } from "../../shared/personalities";
+import { freshIdToken, idToken } from "../account";
+import { api } from "../api";
+
+const day = (s: string | null) => (s ? new Date(s).toLocaleDateString("ko-KR") : "-");
+
+/** 관리자 화면: 가입자 목록 · 기록 보기 · 삭제. 권한은 서버가 요청마다 확인한다 */
+export function Admin() {
+  const [users, setUsers] = useState<AdminUser[]>([]);
+  const [next, setNext] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [open, setOpen] = useState<AdminUser | null>(null);
+  const [busy, setBusy] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [note, setNote] = useState("");
+
+  const load = useCallback(async (page?: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const r = await api.admin.users(await idToken(), page);
+      setUsers((u) => (page ? [...u, ...r.users] : r.users));
+      setNext(r.next);
+    } catch (e) {
+      setError((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+  useEffect(() => void load(), [load]);
+
+  if (open) {
+    return (
+      <Detail
+        user={open}
+        onBack={() => setOpen(null)}
+        onDeleted={() => {
+          setUsers((u) => u.filter((x) => x.uid !== open.uid));
+          setNote(`${open.email ?? "사용자"} 계정과 기록을 지웠어요.`);
+          setOpen(null);
+        }}
+      />
+    );
+  }
+
+  const q = query.trim().toLowerCase();
+  const shown = q ? users.filter((u) => `${u.name ?? ""} ${u.email ?? ""} ${u.uid}`.toLowerCase().includes(q)) : users;
+  return (
+    <section className="admin" aria-labelledby="admin-title">
+      <h2 id="admin-title">관리자</h2>
+      <p className="muted">
+        가입자 {users.length}명{next ? " 이상" : ""}
+      </p>
+      <div className="field">
+        <label htmlFor="admin-q">이름·이메일 찾기</label>
+        <input id="admin-q" type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
+      </div>
+      <p role="status" className="script-note">
+        {note}
+      </p>
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      <ul className="admin-list">
+        {shown.map((u) => (
+          <li key={u.uid}>
+            <button type="button" className="option" onClick={() => setOpen(u)}>
+              <span className="option-text">
+                <strong>{u.name ?? "이름 없음"}</strong>
+                <small>{u.email ?? u.uid}</small>
+                <small>
+                  가입 {day(u.createdAt)} · 최근 로그인 {day(u.lastSignInAt)}
+                </small>
+              </span>
+              <span className="chev" aria-hidden="true">
+                ›
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {busy && <p aria-busy="true">불러오는 중…</p>}
+      {!busy && !error && shown.length === 0 && (
+        <p>{q && next ? "불러온 사람 중에는 없어요. 더 불러와 보세요." : "해당하는 사람이 없어요."}</p>
+      )}
+      {next && (
+        <button type="button" className="secondary wide" disabled={busy} onClick={() => void load(next)}>
+          더 불러오기
+        </button>
+      )}
+    </section>
+  );
+}
+
+function Detail({ user, onBack, onDeleted }: { user: AdminUser; onBack: () => void; onDeleted: () => void }) {
+  const [detail, setDetail] = useState<AdminUserDetail | null>(null);
+  const [scenarios, setScenarios] = useState<PublicScenario[]>([]);
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let on = true;
+    idToken()
+      .then((t) => api.admin.user(t, user.uid))
+      .then((d) => on && setDetail(d))
+      .catch((e: Error) => on && setError(e.message));
+    // 상황 이름을 못 불러와도 id로 보여 준다
+    api.scenarios().then((s) => on && setScenarios(s)).catch(() => {});
+    return () => {
+      on = false;
+    };
+  }, [user.uid]);
+
+  async function remove() {
+    setBusy(true);
+    setError(null);
+    try {
+      await api.admin.remove(await freshIdToken(), user.uid);
+      onDeleted();
+    } catch (e) {
+      setError((e as Error).message);
+      setBusy(false);
+      setConfirming(false);
+    }
+  }
+
+  const title = (id: string) => scenarios.find((s) => s.id === id)?.title ?? id;
+  const cards = Object.values(detail?.records.collection ?? {}).sort((a, b) => b.updatedAt - a.updatedAt);
+  const stages = Object.entries(detail?.records.progress ?? {});
+  return (
+    <section className="admin" aria-labelledby="admin-user">
+      <button type="button" className="text-button" onClick={onBack} disabled={busy}>
+        ‹ 목록으로
+      </button>
+      <h2 id="admin-user">{user.name ?? "이름 없음"}</h2>
+      <p className="muted">
+        {user.email ?? "이메일 없음"}
+        <br />
+        가입 {day(user.createdAt)} · 최근 로그인 {day(user.lastSignInAt)}
+      </p>
+      {!detail && !error && <p aria-busy="true">기록을 불러오는 중…</p>}
+      {detail && !detail.hasRecord && <p className="card">저장된 기록이 없어요.</p>}
+      {detail?.hasRecord && (
+        <>
+          <div className="card">
+            <h3>도전 단계</h3>
+            {stages.length === 0 ? (
+              <p>아직 깬 단계가 없어요.</p>
+            ) : (
+              <ul>
+                {stages.map(([id, n]) => (
+                  <li key={id}>
+                    {title(id)}: {n}단계
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+          <div className="card">
+            <h3>도감 카드 {cards.length}장</h3>
+            <ul>
+              {cards.map((c) => (
+                <li key={`${c.scenarioId}:${c.personalityId}`}>
+                  {title(c.scenarioId)} · {PERSONALITIES[c.personalityId as PersonalityId]?.label ?? c.personalityId}
+                  <small>
+                    {c.plays}번 봄 · 최고 {c.bestLabel ?? "합의 없음"} ·{" "}
+                    {c.updatedAt ? new Date(c.updatedAt).toLocaleDateString("ko-KR") : "-"}
+                  </small>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </>
+      )}
+      {error && (
+        <p role="alert" className="error">
+          {error}
+        </p>
+      )}
+      <div className="card danger-zone">
+        <h3>계정 삭제</h3>
+        {!confirming ? (
+          <button type="button" className="secondary" onClick={() => setConfirming(true)}>
+            이 사용자 삭제
+          </button>
+        ) : (
+          <>
+            <p role="alert">
+              <strong>{user.email ?? user.uid}</strong>의 계정과 기록을 모두 지울까요? 되돌릴 수 없어요. 확인을
+              위해 구글 로그인 창이 한 번 더 열려요.
+            </p>
+            <div className="row">
+              <button type="button" className="primary danger" disabled={busy} onClick={() => void remove()}>
+                {busy ? "지우는 중…" : "네, 지울게요"}
+              </button>
+              <button type="button" className="secondary" disabled={busy} onClick={() => setConfirming(false)}>
+                취소
+              </button>
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}

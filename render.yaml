@@ -30,6 +30,11 @@ services:
         sync: false
       - key: FIREBASE_APP_ID
         sync: false
+      # 관리자 화면. 서비스 계정 키는 비밀 값이라 대시보드에서만 넣는다. 비워 두면 꺼진다
+      - key: FIREBASE_SERVICE_ACCOUNT
+        sync: false
+      - key: ADMIN_EMAIL
+        sync: false
       # IP별 횟수 제한 켜기 (배포에서는 NODE_ENV=production이라 기본으로 켜지지만 분명히 둔다)
       - key: RATE_LIMIT
         value: "1"

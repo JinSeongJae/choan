@@ -1,4 +1,5 @@
 // 브라우저는 우리 서버(/api)만 부른다. LLM 키나 숨은 조건은 브라우저에 없다.
+import type { AdminUserDetail, AdminUserList } from "../shared/admin";
 import type { ScriptCard } from "../shared/card";
 import type {
   CustomScenarioRequest,
@@ -38,7 +39,16 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
   return body as T;
 }
 
+const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
+
 export const api = {
+  admin: {
+    users: (token: string, page?: string) =>
+      call<AdminUserList>(`/admin/users${page ? `?page=${encodeURIComponent(page)}` : ""}`, { headers: bearer(token) }),
+    user: (token: string, uid: string) => call<AdminUserDetail>(`/admin/users/${uid}`, { headers: bearer(token) }),
+    remove: (token: string, uid: string) =>
+      call<{ ok: true }>(`/admin/users/${uid}`, { method: "DELETE", headers: bearer(token) }),
+  },
   scenarios: () => call<PublicScenario[]>("/scenarios"),
   customScenario: (req: CustomScenarioRequest) =>
     call<CustomScenarioResponse>("/custom-scenarios", { method: "POST", body: JSON.stringify(req) }),

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { deleteAccount, signIn, signOut, useAccount } from "../account";
 
 /** 내 계정: 로그인 · 무엇을 저장하는지 · 로그아웃 · 회원 탈퇴 */
-export function Account({ onDone }: { onDone: () => void }) {
+export function Account({ onDone, onAdmin }: { onDone: () => void; onAdmin: () => void }) {
   const acc = useAccount();
   const [confirming, setConfirming] = useState(false);
   const [deleted, setDeleted] = useState(false);
@@ -54,6 +54,12 @@ export function Account({ onDone }: { onDone: () => void }) {
             </button>
             <p className="muted small">로그아웃하면 이 브라우저에서는 기록이 지워져요. 다시 로그인하면 돌아와요.</p>
           </div>
+
+          {acc.admin && (
+            <button type="button" className="secondary wide" onClick={onAdmin}>
+              관리자 화면
+            </button>
+          )}
 
           <div className="card danger-zone">
             <h3>회원 탈퇴</h3>
