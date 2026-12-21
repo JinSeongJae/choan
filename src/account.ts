@@ -4,7 +4,7 @@
 // - 기록은 언제나 브라우저에 먼저 쓴다. 로그인해 있으면 계정 기록(Firestore users/{uid})과 합쳐서 양쪽에 저장한다
 // - 계정에 담는 것: 도전 단계, 속마음 도감 (대화 내용·사용자 발언은 담지 않는다)
 // - 로그아웃하면 이 브라우저의 기록을 지운다 (공용 컴퓨터에서 다음 사람이 보지 않게). 기록은 계정에 남아 있다
-// - 회원 탈퇴하면 계정 기록과 계정을 지운다
+// - 회원 탈퇴하면 서버가 계정 기록과 계정을 지운다
 
 import { useSyncExternalStore } from "react";
 import type { User } from "firebase/auth";
@@ -138,8 +138,8 @@ async function syncWith(user: User) {
   set({ recordsVersion: state.recordsVersion + 1 });
 }
 
-/** 지워진 계정으로 새 토큰을 받으려 할 때 나오는 오류 */
-const GONE = ["auth/user-token-expired", "auth/invalid-refresh-token"];
+/** 지워졌거나 지우는 중(잠긴) 계정으로 새 토큰을 받으려 할 때 나오는 오류 */
+const GONE = ["auth/user-token-expired", "auth/invalid-refresh-token", "auth/user-disabled"];
 
 /** 새 토큰을 받아 계정이 남아 있는지 확인한다. 지워진 계정이면 로그아웃한 것처럼 이 브라우저의 기록도 지운다 */
 async function confirmAlive(user: User) {
@@ -174,7 +174,7 @@ export async function idToken(): Promise<string> {
   return user.getIdToken();
 }
 
-/** 구글 로그인을 한 번 더 받고 새 토큰을 준다 (삭제용). 누른 자리에서 바로 불러야 팝업이 막히지 않는다 */
+/** 구글 로그인을 한 번 더 받고 새 토큰을 준다 (삭제·탈퇴용). 누른 자리에서 바로 불러야 팝업이 막히지 않는다 */
 export async function freshIdToken(): Promise<string> {
   const user = fb?.auth.currentUser;
   if (!fb || !user) throw new Error("다시 로그인해 주세요");
@@ -283,25 +283,27 @@ export function saveToAccount() {
 }
 
 /**
- * 회원 탈퇴. 순서가 중요하다:
- * 1) 구글 확인을 한 번 더 받는다 (계정 삭제는 최근 로그인이 필요하다. 버튼을 누를 때 바로 띄워야 팝업이 안 막힌다)
- * 2) 계정 기록을 지운다 (계정을 먼저 지우면 보안 규칙상 기록을 지울 수 없게 된다)
- * 3) 계정을 지운다 → 4) 이 브라우저의 기록도 지운다
- * 성공하면 true
+ * 회원 탈퇴. 구글 확인을 한 번 더 받고(버튼을 누를 때 바로 띄워야 팝업이 안 막힌다), 서버가 기록과 계정을 지운다.
+ * 브라우저에서 직접 지우면 기록 삭제와 계정 삭제 사이에 다른 기기가 기록을 다시 만들 수 있어서 서버에 맡긴다.
+ * 성공하면 이 브라우저의 기록도 지우고 true
  */
 export async function deleteAccount(): Promise<boolean> {
-  const user = fb?.auth.currentUser;
-  if (!fb || !user) return false;
+  if (!fb?.auth.currentUser) return false;
   set({ busy: true, error: null });
   try {
-    await fb.A.reauthenticateWithPopup(user, new fb.A.GoogleAuthProvider());
-    const { F } = await getStore();
-    await F.deleteDoc(await userDoc(user.uid));
-    await fb.A.deleteUser(user);
+    const token = await freshIdToken();
+    const res = await fetch("/api/account", { method: "DELETE", headers: { Authorization: `Bearer ${token}` } }).catch(() => {
+      throw new Error("인터넷 연결을 확인해 주세요.");
+    });
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: string } | null;
+      throw new Error(body?.error ?? "탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
+    }
     clearLocal();
+    await fb.A.signOut(fb.auth);
     return true;
   } catch (e) {
-    set({ error: message(e) });
+    set({ error: (e as Error).message });
     return false;
   } finally {
     set({ busy: false });

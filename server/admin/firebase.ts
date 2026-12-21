@@ -25,8 +25,30 @@ export interface AdminBackend {
   /** 날짜별 익명 횟수를 더한다 / 읽는다 (없는 날은 null) */
   addCounts(day: string, delta: Counts): Promise<void>;
   getCounts(days: string[]): Promise<unknown[]>;
-  /** 기록을 지운 뒤 계정을 지운다 */
+  /** 기록과 계정을 지운다 (관리자 삭제·회원 탈퇴 공용). 순서는 eraseUser 참고 */
   deleteUser(uid: string): Promise<void>;
+}
+
+/**
+ * 계정 잠금 → 기록 삭제 → 계정 삭제.
+ * 먼저 잠가야 그 사이 다른 기기가 새 토큰을 받아 기록을 다시 만들지 못한다.
+ * 중간에 실패하면 잠금을 풀어 사용자가 다시 탈퇴할 수 있게 한다.
+ */
+export async function eraseUser(s: {
+  setDisabled(disabled: boolean): Promise<unknown>;
+  deleteRecord(): Promise<unknown>;
+  deleteAuth(): Promise<unknown>;
+}): Promise<void> {
+  try {
+    await s.setDisabled(true);
+    await s.deleteRecord();
+    await s.deleteAuth();
+  } catch (e) {
+    await s.setDisabled(false).catch(() => console.error("[account] 삭제 실패 뒤 계정 잠금을 풀지 못했습니다"));
+    throw e;
+  }
+  // 잠그기 직전에 시작된 저장이 늦게 도착했을 수 있어 한 번 더 지운다
+  await s.deleteRecord().catch(() => console.error("[account] 마지막 기록 확인 삭제에 실패했습니다"));
 }
 
 export interface AdminDeps {
@@ -107,10 +129,12 @@ export function adminFromEnv(env: NodeJS.ProcessEnv = process.env): AdminDeps | 
         const s = await db.getAll(...days.map((d) => db.collection("stats").doc(d)));
         return s.map((d) => (d.exists ? d.data() : null));
       },
-      async deleteUser(uid) {
-        await doc(uid).delete();
-        await auth.deleteUser(uid);
-      },
+      deleteUser: (uid) =>
+        eraseUser({
+          setDisabled: (disabled) => auth.updateUser(uid, { disabled }),
+          deleteRecord: () => doc(uid).delete(),
+          deleteAuth: () => auth.deleteUser(uid),
+        }),
     };
     return { backend, email };
   } catch {

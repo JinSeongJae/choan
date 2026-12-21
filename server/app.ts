@@ -12,7 +12,7 @@ import type {
 } from "../shared/types";
 import { adminFromEnv, type AdminDeps } from "./admin/firebase";
 import { FLUSH_MS, Stats } from "./admin/stats";
-import { adminRouter } from "./admin/routes";
+import { accountRouter, adminRouter } from "./admin/routes";
 import { firebaseConfigFromEnv } from "./firebase";
 import { initState, step } from "./engine/engine";
 import { resolveRules } from "./engine/rules";
@@ -543,6 +543,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     res.send(audio);
   });
 
+  app.use("/api/account", limit("account"), accountRouter(deps.admin, (status, message) => new HttpError(status, message)));
   app.use("/api/admin", limit("admin"), adminRouter(deps.admin, (status, message) => new HttpError(status, message), stats, () => deps.limiter.aiToday()));
 
   app.use("/api", (_req, _res, next) => next(new HttpError(404, "없는 주소입니다")));

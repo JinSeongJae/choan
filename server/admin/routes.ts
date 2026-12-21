@@ -1,4 +1,5 @@
 // 관리자 API: 가입자 목록 · 기록 보기 · 삭제. 모든 주소가 관리자 확인을 먼저 거친다.
+// 회원 탈퇴 API(accountRouter)도 같은 서비스 계정을 쓰므로 여기에 둔다.
 
 import { Router, type Request } from "express";
 import { parseRecords } from "../../shared/records";
@@ -6,12 +7,38 @@ import type { AdminUserDetail, AdminUserList } from "../../shared/admin";
 import { lastDays, memberSummary, stageSummary, toDayStats, type AdminOverview } from "../../shared/adminStats";
 import { costUsd } from "../llm/usage";
 import type { Stats } from "./stats";
-import type { AdminDeps } from "./firebase";
+import type { AdminBackend, AdminDeps } from "./firebase";
 
 type Fail = (status: number, message: string) => Error;
 /** 삭제하려면 이 시간 안에 구글 로그인을 다시 했어야 한다 (열어 둔 화면이나 훔친 토큰으로 지우지 못하게) */
 const FRESH_SEC = 5 * 60;
 const UID = /^[A-Za-z0-9_-]{1,128}$/;
+const isFresh = (authTime: number) => Date.now() / 1000 - authTime <= FRESH_SEC;
+
+/** 로그인 토큰의 주인을 확인한다 */
+async function whoIs(req: Request, backend: AdminBackend, fail: Fail) {
+  const token = /^Bearer (\S+)$/.exec(req.get("authorization") ?? "")?.[1];
+  if (!token) throw fail(401, "로그인이 필요해요");
+  try {
+    return await backend.verify(token);
+  } catch {
+    throw fail(401, "다시 로그인해 주세요");
+  }
+}
+
+/** 회원 탈퇴. 지울 계정은 요청 내용이 아니라 토큰에서만 정하므로 자기 계정만 지울 수 있다 */
+export function accountRouter(admin: AdminDeps | null, fail: Fail): Router {
+  const r = Router();
+  r.delete("/", async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    if (!admin) throw fail(503, "지금은 탈퇴를 처리할 수 없어요. 잠시 뒤 다시 시도해 주세요");
+    const who = await whoIs(req, admin.backend, fail);
+    if (!isFresh(who.authTime)) throw fail(401, "탈퇴하려면 구글 로그인을 다시 해 주세요");
+    await admin.backend.deleteUser(who.uid);
+    res.json({ ok: true });
+  });
+  return r;
+}
 
 export function adminRouter(
   admin: AdminDeps | null,
@@ -25,14 +52,7 @@ export function adminRouter(
 
   r.use(async (req, res, next) => {
     res.set("Cache-Control", "no-store");
-    const token = /^Bearer (\S+)$/.exec(req.get("authorization") ?? "")?.[1];
-    if (!token) throw fail(401, "로그인이 필요해요");
-    let who;
-    try {
-      who = await backend.verify(token);
-    } catch {
-      throw fail(401, "다시 로그인해 주세요");
-    }
+    const who = await whoIs(req, backend, fail);
     if (who.email !== email) throw fail(403, "관리자만 볼 수 있어요");
     res.locals.adminUid = who.uid;
     res.locals.authTime = who.authTime;
@@ -91,7 +111,7 @@ export function adminRouter(
 
   r.delete("/users/:uid", async (req, res) => {
     const uid = uidOf(req);
-    if (!(Date.now() / 1000 - res.locals.authTime <= FRESH_SEC)) throw fail(401, "삭제하려면 구글 로그인을 다시 해 주세요");
+    if (!isFresh(res.locals.authTime)) throw fail(401, "삭제하려면 구글 로그인을 다시 해 주세요");
     const user = await backend.getUser(uid);
     if (!user) throw fail(404, "없는 사용자입니다");
     if (uid === res.locals.adminUid || user.email?.toLowerCase() === email) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import request from "supertest";
 import { createApp } from "../server/app";
-import { adminFromEnv, parseAdminEmail, type AdminBackend } from "../server/admin/firebase";
+import { adminFromEnv, eraseUser, parseAdminEmail, type AdminBackend } from "../server/admin/firebase";
 import { Stats } from "../server/admin/stats";
 import { dayKey, lastDays, memberSummary, stageSummary, type Counts } from "../shared/adminStats";
 import { neutralJudgment } from "../server/engine/judgment";
@@ -103,6 +103,46 @@ describe("관리자 기능", () => {
     expect(calls).toEqual([]);
     await as("boss", "delete", "/users/u1").expect(200);
     expect(calls).toEqual(["delete:u1"]);
+  });
+});
+
+describe("회원 탈퇴", () => {
+  const withdraw = (app: ReturnType<typeof setup>["app"], token?: string) => {
+    const r = request(app).delete("/api/account");
+    return token ? r.set("Authorization", `Bearer ${token}`) : r;
+  };
+
+  it("토큰 주인의 계정만 지운다 (요청에 다른 번호를 넣어도 무시)", async () => {
+    const { app, calls } = setup();
+    await withdraw(app, "u1").query({ uid: "boss" }).send({ uid: "boss" }).expect(200);
+    expect(calls).toEqual(["delete:u1"]);
+  });
+
+  it("비로그인·가짜 토큰·오래된 로그인은 막고, 서비스 계정이 없으면 503", async () => {
+    const { app, calls } = setup();
+    await withdraw(app).expect(401);
+    await withdraw(app, "forged").expect(401);
+    const old = setup(now() - 301);
+    await withdraw(old.app, "u1").expect(401);
+    expect([...calls, ...old.calls]).toEqual([]);
+    await withdraw(createApp({ admin: null }), "u1").expect(503);
+  });
+
+  it("잠금 → 기록 → 계정 순서로 지우고, 실패하면 잠금을 푼다", async () => {
+    const run = async (failAt?: string) => {
+      const log: string[] = [];
+      const step = (n: string) => async () => {
+        log.push(n);
+        if (n === failAt) throw new Error("down");
+      };
+      const p = eraseUser({ setDisabled: (d) => step(d ? "lock" : "unlock")(), deleteRecord: step("record"), deleteAuth: step("auth") });
+      if (failAt) await expect(p).rejects.toThrow("down");
+      else await p;
+      return log;
+    };
+    expect(await run()).toEqual(["lock", "record", "auth", "record"]);
+    expect(await run("record")).toEqual(["lock", "record", "unlock"]);
+    expect(await run("auth")).toEqual(["lock", "record", "auth", "unlock"]);
   });
 });
 

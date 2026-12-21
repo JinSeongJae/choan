@@ -127,7 +127,7 @@ npm run dev              # http://localhost:5173
 | `GEMINI_API_KEY` | 필수 | [Google AI Studio](https://aistudio.google.com/apikey)에서 발급 |
 | `GOOGLE_TTS_API_KEY` | 선택 | 상대 목소리. Text-to-Speech API만 쓸 수 있게 제한한 키 |
 | `FIREBASE_API_KEY` 외 3개 | 선택 | 구글 로그인. [설정 방법](docs/dev-notes.md#firebase-설정-방법) |
-| `FIREBASE_SERVICE_ACCOUNT`, `ADMIN_EMAIL` | 선택 | 관리자 화면. 서비스 계정 키는 모든 기록에 접근할 수 있으니 서버 환경 변수에만 넣기 |
+| `FIREBASE_SERVICE_ACCOUNT`, `ADMIN_EMAIL` | 선택 | 관리자 화면과 회원 탈퇴. 로그인을 켜면 함께 넣기 (없으면 탈퇴할 수 없음). 서비스 계정 키는 모든 기록에 접근할 수 있으니 서버 환경 변수에만 넣기 |
 
 `.env`는 `.gitignore`에 있어서 저장소에 올라가지 않아요.
 
