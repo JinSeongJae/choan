@@ -140,7 +140,7 @@
 ### Firebase 설정 방법
 
 1. [Firebase 콘솔](https://console.firebase.google.com)에서 프로젝트 만들기 (Google 애널리틱스는 꺼도 됨)
-2. Authentication → 로그인 방법 → **Google** 사용 설정. 비회원 계정을 쓰려면 **익명**도 사용 설정 (처리방침 시행일인 2026-12-28부터). 자동 정리는 켜지 않는다 (서버가 90일 기준으로 지움)
+2. Authentication → 로그인 방법 → **Google** 사용 설정. 비회원 계정을 쓰려면 **익명**도 사용 설정. 자동 정리는 켜지 않는다 (서버가 90일 기준으로 지움)
 3. Authentication → 설정 → 승인된 도메인에 `tough-talk-rehearsal.onrender.com` 추가 (`localhost`는 기본으로 있음)
 4. Firestore Database 만들기 (위치: `asia-northeast3` 서울, **프로덕션 모드**) → 규칙 탭에 저장소의 `firestore.rules` 내용을 붙여 넣고 게시
 5. 프로젝트 설정 → 내 앱 → 웹 앱(`</>`) 추가 → 나오는 `firebaseConfig`의 `apiKey`, `authDomain`, `projectId`, `appId`를 `.env`와 Render의 `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID`에 넣기 (채팅에 붙여 넣지 않기)

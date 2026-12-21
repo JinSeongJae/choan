@@ -56,7 +56,7 @@ function Terms({ member }: { member: boolean }) {
       {!member && "이름과 이메일 없이 시작해요. 연습 기록은 임의의 번호로 저장될 수 있고 언제든 지울 수 있어요. "}
       만 18세 이상만 이용할 수 있어요. 내가 한 말은 AI(Google)로 보내져요.{" "}
       <a href="/privacy.html" target="_blank" rel="noopener">
-        개인정보처리방침 (12월 28일 변경)
+        개인정보처리방침 (변경됨)
       </a>
     </p>
   );
