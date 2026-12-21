@@ -4,30 +4,41 @@
 
 계정에 **무엇을 저장하고 무엇을 저장하지 않는지** 정리한 문서입니다.
 
-| 컬렉션 | 담는 것 | 누가 접근하나 |
-|---|---|---|
-| **users** | 사용자별 도전 단계와 도감 카드 | 본인, 관리자(서버) |
-| **stats** | 날짜별 익명 이용 횟수 | 서버만 |
+Firestore(NoSQL)를 씁니다. 컬렉션은 **두 개뿐**입니다.
 
-## 사용자 기록: `users`
+| 컬렉션 | 문서 하나 | 담는 것 | 누가 접근하나 |
+|---|---|---|---|
+| **users** | 사용자 한 명 | 도전 단계와 도감 카드 | 본인, 관리자(서버) |
+| **stats** | 하루 | 익명 이용 횟수 | 서버만 |
 
-Firestore(NoSQL)를 씁니다. 도감 카드와 도전 단계는 별도 컬렉션이 아니라 **사용자 문서 안에 map으로** 들어 있습니다. 아래 그림은 관계를 보기 쉽게 나눠 그린 것입니다.
+## 전체 구조
 
 ```mermaid
 erDiagram
-    USERS ||--o{ COLLECTION_CARD : "도감 카드를 모은다"
-    USERS ||--o{ PROGRESS : "도전 단계를 깬다"
+    AUTH["로그인 계정 (Firebase Authentication)"] ||--o| USERS["users 문서"] : "uid가 같다"
+    USERS ||--o{ PROGRESS["progress 항목 (users 안의 map)"] : "안에 담는다"
+    USERS ||--o{ CARD["collection 항목 (users 안의 map)"] : "안에 담는다"
 
+    AUTH {
+        string uid PK "구글 로그인 고유 번호"
+        string email "이메일"
+        string displayName "이름"
+    }
     USERS {
-        string uid PK "문서 ID, 구글 로그인 고유 번호"
-        int v "기록 형식 버전"
+        string uid PK "문서 ID"
+        int v "저장 형식 버전, 지금은 1"
         map progress "상황별 최고 단계"
         map collection "도감 카드 모음"
         timestamp updatedAt "마지막 저장 시각"
     }
-    COLLECTION_CARD {
-        string scenarioId PK "상황 ID, 예: salary"
-        string personalityId PK "상대 성격 ID, 예: rulebook"
+    PROGRESS {
+        string key "상황 ID, 예: salary"
+        int value "달성한 최고 단계"
+    }
+    CARD {
+        string key "상황:성격, 예: salary:rulebook"
+        string scenarioId "상황 ID"
+        string personalityId "상대 성격 ID"
         array fears "알게 된 상대의 걱정"
         array conditions "양보 조건과 충족 여부"
         string ceilingLabel "실제 양보 한도, 예: 5%"
@@ -39,15 +50,42 @@ erDiagram
         array innerLines "상대의 혼잣말, 최근 3개"
         int updatedAt "카드가 바뀐 시각(ms)"
     }
-    PROGRESS {
-        string scenarioId PK "상황 ID, map의 키"
-        int stage "달성한 최고 단계, map의 값"
-    }
 ```
 
-## 익명 통계: `stats`
+- `progress`와 `collection`은 별도 컬렉션이 아니라 **`users` 문서 안의 map**입니다. 문서 하나를 한 번에 저장하므로 둘 중 하나만 저장되는 일은 없습니다.
+- `stats`는 누구의 기록인지 알 수 없게 어디에도 연결하지 않아서 그림에 없습니다.
 
-`users`와 연결되지 않습니다. 문서 하나가 하루(한국 날짜, 예: `2026-12-21`)이고 횟수만 담습니다. 서버만 쓰고, 관리자 화면에서만 봅니다.
+## 사용자 기록: `users/{uid}`
+
+실제로는 이런 모양으로 저장됩니다. 값은 예시입니다.
+
+```json
+{
+  "v": 1,
+  "progress": { "salary": 2, "holiday": 1 },
+  "collection": {
+    "salary:rulebook": {
+      "scenarioId": "salary",
+      "personalityId": "rulebook",
+      "fears": ["상대의 걱정"],
+      "conditions": [{ "description": "양보 조건", "met": true }],
+      "ceilingLabel": "7%",
+      "ceilingStage": 2,
+      "bestLabel": "7%",
+      "bestLevel": 3,
+      "clearedStage": 2,
+      "plays": 4,
+      "innerLines": ["상대의 혼잣말"],
+      "updatedAt": 1797829200000
+    }
+  },
+  "updatedAt": "서버가 저장한 시각 (timestamp)"
+}
+```
+
+## 익명 통계: `stats/{날짜}`
+
+문서 ID는 한국 날짜(예: `2026-12-21`)이고 횟수만 담습니다. 서버만 쓰고, 관리자 화면에서만 봅니다.
 
 | 필드 | 뜻 |
 |---|---|
@@ -64,6 +102,8 @@ erDiagram
 | **Read** | 로그인할 때, 결과를 저장하기 전 | `src/account.ts` `syncWith` |
 | **Update** | 연습 결과가 나왔을 때. 기존 기록과 합치고, 바뀐 것이 없으면 쓰지 않는다 | `shared/records.ts` `mergeRecords` |
 | **Delete** | 회원 탈퇴할 때. 서버가 계정을 잠그고 문서와 계정을 지운다 | `server/admin/firebase.ts` `eraseUser` |
+
+### 기록을 잃지 않는 방법
 
 읽기와 쓰기는 **트랜잭션 하나로** 묶습니다. 여러 기기가 동시에 저장하면 Firestore가 다시 읽고 합치므로 서로의 기록을 덮어쓰지 않습니다. 오프라인이면 저장에 실패하고, 브라우저에 남은 기록을 다음 동기화 때 합칩니다.
 
