@@ -12,8 +12,8 @@ export function Account({ onDone, onAdmin }: { onDone: () => void; onAdmin: () =
   if (deleted) {
     return (
       <section className="account card" aria-labelledby="account-title">
-        <h2 id="account-title">탈퇴했어요</h2>
-        <p>계정과 저장된 기록을 모두 지웠어요. 그동안 연습해 주셔서 고마워요.</p>
+        <h2 id="account-title">모두 지웠어요</h2>
+        <p>계정과 저장된 기록을 모두 지웠어요. 연습해 주셔서 고마워요.</p>
         <button type="button" className="primary" onClick={onDone}>
           처음으로
         </button>
@@ -28,7 +28,21 @@ export function Account({ onDone, onAdmin }: { onDone: () => void; onAdmin: () =
       {acc.status === "off" && <p>지금은 로그인을 쓸 수 없어요. 기록은 이 브라우저에 저장돼요.</p>}
       {acc.status === "loading" && <p aria-busy="true">확인하는 중…</p>}
 
-      {acc.status === "signedOut" && (
+      {acc.status === "signedIn" && acc.guest && (
+        <div className="card">
+          <p>
+            <strong>비회원으로 이용 중</strong>
+          </p>
+          <p className="muted" aria-live="polite">
+            {acc.busy ? "기록을 저장하는 중…" : "이름과 이메일 없이 임의의 번호로 도전 단계와 속마음 도감을 저장해요."}
+          </p>
+          <p className="muted">
+            마지막으로 이용한 뒤 90일이 지나면 서버에서 지워요. 브라우저 데이터를 지우거나 기기를 바꾸면 이 계정을 되찾을 수 없어요.
+          </p>
+        </div>
+      )}
+
+      {(acc.status === "signedOut" || acc.guest) && (
         <div className="card">
           <p>
             로그인하면 <strong>도전 단계</strong>와 <strong>속마음 도감</strong>이 계정에 저장돼요. 다른 기기에서도 이어서 할 수
@@ -44,7 +58,7 @@ export function Account({ onDone, onAdmin }: { onDone: () => void; onAdmin: () =
           </dl>
           <p className="muted">로그인하지 않아도 모든 연습을 할 수 있어요. 만 18세 이상만 이용할 수 있어요.</p>
           <p className="muted">대화 내용(내가 한 말)은 저장하지 않아요. 지금 이 브라우저의 기록은 로그인하면 계정으로 합쳐져요.</p>
-          <button type="button" className="primary" onClick={() => void signIn()}>
+          <button type="button" className="primary" onClick={() => void signIn()} disabled={acc.busy}>
             구글로 로그인
           </button>
         </div>
@@ -52,7 +66,7 @@ export function Account({ onDone, onAdmin }: { onDone: () => void; onAdmin: () =
 
       {acc.status === "signedIn" && (
         <>
-          <div className="card">
+          {!acc.guest && <div className="card">
             <p>
               <strong>{acc.name ?? "로그인됨"}</strong>
               {acc.email && <span className="muted"> · {acc.email}</span>}
@@ -93,7 +107,7 @@ export function Account({ onDone, onAdmin }: { onDone: () => void; onAdmin: () =
               </>
             )}
             <p className="muted small">로그아웃하면 이 브라우저에서는 기록이 지워져요. 다시 로그인하면 돌아와요.</p>
-          </div>
+          </div>}
 
           {acc.admin && (
             <button type="button" className="secondary wide" onClick={onAdmin}>
@@ -102,18 +116,20 @@ export function Account({ onDone, onAdmin }: { onDone: () => void; onAdmin: () =
           )}
 
           <div className="card danger-zone">
-            <h3>회원 탈퇴</h3>
+            <h3>{acc.guest ? "내 기록 모두 지우기" : "회원 탈퇴"}</h3>
             {!confirming ? (
               <>
                 <p className="muted">계정과 저장된 기록(도전 단계, 속마음 도감)을 모두 지워요. 되돌릴 수 없어요.</p>
                 <button type="button" className="secondary" onClick={() => setConfirming(true)} disabled={acc.busy}>
-                  탈퇴하기
+                  {acc.guest ? "모두 지우기" : "탈퇴하기"}
                 </button>
               </>
             ) : (
               <>
                 <p role="alert">
-                  정말 탈퇴할까요? 기록은 되살릴 수 없어요. 확인을 위해 구글 로그인 창이 한 번 더 열려요.
+                  {acc.guest
+                    ? "정말 모두 지울까요? 기록은 되살릴 수 없어요."
+                    : "정말 탈퇴할까요? 기록은 되살릴 수 없어요. 확인을 위해 구글 로그인 창이 한 번 더 열려요."}
                 </p>
                 <div className="row">
                   <button
@@ -127,7 +143,7 @@ export function Account({ onDone, onAdmin }: { onDone: () => void; onAdmin: () =
                       });
                     }}
                   >
-                    {acc.busy ? "지우는 중…" : "네, 탈퇴할게요"}
+                    {acc.busy ? "지우는 중…" : acc.guest ? "네, 지울게요" : "네, 탈퇴할게요"}
                   </button>
                   <button type="button" className="secondary" onClick={() => setConfirming(false)} disabled={acc.busy}>
                     취소

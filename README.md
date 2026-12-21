@@ -8,7 +8,7 @@
 
 ### [▶ 바로 써 보기](https://tough-talk-rehearsal.onrender.com)
 
-로그인 없이 바로 할 수 있어요
+비회원으로 바로 시작할 수 있어요
 
 ![React](https://img.shields.io/badge/React_19-20232A?style=flat-square&logo=react)
 ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white)
@@ -77,6 +77,7 @@
 - 🎵 **배경음악·효과음:** 음원 파일 없이 브라우저에서 만들어요.
 - 🌙 **다크모드:** 처음엔 기기 설정을 따르고, 바꾸면 기억해요.
 - 🛟 **안전 장치:** 위험 신호가 보이면 연습을 멈추고 상담 번호(112, 109 등)를 안내해요.
+- 🙋 **비회원 시작:** 이름과 이메일 없이 시작하고, 나중에 구글로 전환해도 기록이 이어져요.
 - 📊 **관리자 화면:** 지정한 구글 계정 하나만 볼 수 있어요. 이용 통계는 날짜별 익명 합계만 저장해요. 회원 정보를 볼 때마다 접속기록이 남아요.
 
 </details>

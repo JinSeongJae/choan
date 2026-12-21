@@ -39,6 +39,16 @@ app.listen(config.port, host, () => {
   );
 });
 
+// 90일 동안 쓰지 않은 비회원 계정을 켤 때와 하루에 한 번 지운다
+const purge = () =>
+  (app.locals.purgeGuests as () => Promise<number>)()
+    .then((n) => n > 0 && console.log(`[guest] 오래된 비회원 계정 ${n}개를 지웠습니다`))
+    .catch(() => console.error("[guest] 오래된 비회원 계정을 정리하지 못했습니다"));
+if (isProd) {
+  setTimeout(purge, 60_000).unref();
+  setInterval(purge, 86_400_000).unref();
+}
+
 // Render는 배포하거나 재울 때 SIGTERM을 보낸다. 아직 저장하지 않은 통계를 저장하고 끈다 (최대 5초)
 process.once("SIGTERM", () => {
   const flush = (app.locals.flushStats as () => Promise<void>)();

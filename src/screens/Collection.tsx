@@ -67,7 +67,9 @@ export function Collection({ onPractice }: { onPractice: () => void }) {
         </div>
         <p className="fine">
           대화를 끝내면 그 상대의 속마음 카드가 열려요. 단계를 올라갈수록 새로 알게 된 조건이 카드에 더해져요.{" "}
-          {account.status === "signedIn"
+          {account.status === "signedIn" && account.guest
+            ? "기록은 비회원 계정에 저장돼요. 구글로 로그인하면 다른 기기에서도 이어서 볼 수 있어요."
+            : account.status === "signedIn"
             ? "기록은 내 계정에 저장돼요."
             : account.status === "signedOut"
               ? "기록은 이 브라우저에 저장돼요. 로그인하면 다른 기기에서도 이어서 볼 수 있어요."

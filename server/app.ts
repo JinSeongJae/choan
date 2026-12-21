@@ -10,7 +10,7 @@ import type {
   SwapView,
   TurnResponse,
 } from "../shared/types";
-import { adminFromEnv, type AdminDeps } from "./admin/firebase";
+import { adminFromEnv, purgeGuests, type AdminDeps } from "./admin/firebase";
 import { FLUSH_MS, Stats } from "./admin/stats";
 import { accountRouter, adminRouter } from "./admin/routes";
 import { firebaseConfigFromEnv } from "./firebase";
@@ -133,6 +133,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
   const app = express();
   /** 서버가 꺼지기 전에 index.ts가 부른다 */
   app.locals.flushStats = () => stats.flush();
+  app.locals.purgeGuests = async () => (deps.admin ? purgeGuests(deps.admin.backend) : 0);
   // Render 같은 곳에서는 프록시 뒤에 있으므로, 사용자 IP는 X-Forwarded-For의 첫 프록시 값으로 본다
   app.set("trust proxy", 1);
   const limit = (kind: Parameters<RateLimiter["middleware"]>[0]) => deps.limiter.middleware(kind);

@@ -33,7 +33,8 @@ export function accountRouter(admin: AdminDeps | null, fail: Fail): Router {
     res.set("Cache-Control", "no-store");
     if (!admin) throw fail(503, "지금은 탈퇴를 처리할 수 없어요. 잠시 뒤 다시 시도해 주세요");
     const who = await whoIs(req, admin.backend, fail);
-    if (!isFresh(who.authTime)) throw fail(401, "탈퇴하려면 구글 로그인을 다시 해 주세요");
+    // 비회원은 다시 로그인할 수단이 없다. 토큰이 아니라 지금 계정 상태로 확인한다 (구글을 연결했으면 다시 로그인해야 한다)
+    if (!isFresh(who.authTime) && !(await admin.backend.getUser(who.uid))?.guest) throw fail(401, "탈퇴하려면 구글 로그인을 다시 해 주세요");
     await admin.backend.deleteUser(who.uid);
     res.json({ ok: true });
   });

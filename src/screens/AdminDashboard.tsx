@@ -80,7 +80,7 @@ export function AdminDashboard() {
         </p>
       )}
       <h3>회원</h3>
-      <p className="muted small">구글로 로그인한 사람만 세요. 최대 5분 늦게 바뀌어요.</p>
+      <p className="muted small">구글로 로그인한 사람만 세요. 비회원 계정은 {n(m.guests)}개예요. 최대 5분 늦게 바뀌어요.</p>
       <div className="scores three">
         <Tile label="전체" value={`${n(m.total)}명`} sub={m.partial ? "일부만 셌어요" : undefined} />
         <Tile label="7일 내 가입" value={`${n(m.newWeek)}명`} />
@@ -167,9 +167,9 @@ export function AdminDashboard() {
       </div>
 
       <div className="card">
-        <h3>단계를 깬 회원</h3>
+        <h3>단계를 깬 사람</h3>
         {data.stages.length === 0 ? (
-          <p>아직 깬 회원이 없어요.</p>
+          <p>아직 깬 사람이 없어요.</p>
         ) : (
           <dl>
             {data.stages.map((s) => (

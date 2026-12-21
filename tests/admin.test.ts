@@ -1,19 +1,21 @@
 import { describe, expect, it } from "vitest";
 import request from "supertest";
 import { createApp } from "../server/app";
-import { adminFromEnv, eraseUser, parseAdminEmail, type AdminBackend } from "../server/admin/firebase";
+import { adminFromEnv, eraseUser, parseAdminEmail, purgeGuests, type AdminBackend } from "../server/admin/firebase";
 import { Stats } from "../server/admin/stats";
 import { dayKey, lastDays, memberSummary, stageSummary, type Counts } from "../shared/adminStats";
 import { neutralJudgment } from "../server/engine/judgment";
 import { recordUsage } from "../server/llm/usage";
-import type { AccessLog, AdminUser } from "../shared/admin";
+import { isExpiredGuest, type AccessLog, type AdminUser } from "../shared/admin";
 
-const user = (uid: string, email: string): AdminUser => ({ uid, email, name: uid, createdAt: null, lastActiveAt: null });
+const user = (uid: string, email: string): AdminUser => ({ uid, guest: false, email, name: uid, createdAt: null, lastActiveAt: null });
 
 const now = () => Date.now() / 1000;
 
-function setup(authTime = now()) {
-  const users = [user("boss", "boss@example.com"), user("u1", "u1@example.com")];
+const guest = (uid: string, lastActiveAt: string | null = null): AdminUser => ({ uid, guest: true, email: null, name: null, createdAt: null, lastActiveAt });
+
+function setup(authTime = now(), more: AdminUser[] = []) {
+  const users = [user("boss", "boss@example.com"), user("u1", "u1@example.com"), ...more];
   const calls: string[] = [];
   const saved: [string, Counts][] = [];
   const logs: AccessLog[] = [];
@@ -23,7 +25,7 @@ function setup(authTime = now()) {
       if (t === "unverified") return { uid: "x", email: null, authTime };
       const u = users.find((x) => x.uid === t);
       if (!u) throw new Error("bad token");
-      return { uid: u.uid, email: u.email!.toLowerCase(), authTime };
+      return { uid: u.uid, email: u.email?.toLowerCase() ?? null, authTime };
     },
     listUsers: async (p) => (calls.push(`list:${p ?? ""}`), { users, next: p ? null : "p2" }),
     getUser: async (uid) => users.find((x) => x.uid === uid) ?? null,
@@ -152,6 +154,52 @@ describe("접속기록", () => {
   });
 });
 
+describe("비회원(익명) 계정", () => {
+  const DAY = 86_400_000;
+  const ago = (days: number, at = Date.now()) => new Date(at - days * DAY).toISOString();
+
+  it("관리자 기능은 모두 403이고 아무 일도 하지 않는다", async () => {
+    const { as, calls, logs } = setup(now(), [guest("g1")]);
+    for (const [m, p] of [["get", "/me"], ["get", "/overview"], ["get", "/logs"], ["get", "/users"], ["get", "/users/u1"], ["delete", "/users/u1"]] as const)
+      await as("g1", m, p).expect(403);
+    expect([calls, logs]).toEqual([[], []]);
+  });
+
+  it("오래전에 만든 계정도 자기 것은 바로 지운다. 구글을 연결했거나 회원이면 다시 로그인해야 한다", async () => {
+    const { app, calls } = setup(now() - 3600, [guest("g1")]);
+    await request(app).delete("/api/account").set("Authorization", "Bearer g1").send({ uid: "u1" }).expect(200);
+    await request(app).delete("/api/account").set("Authorization", "Bearer u1").expect(401);
+    expect(calls).toEqual(["delete:g1"]);
+  });
+
+  it("90일 넘게 쓰지 않은 비회원만 지운다. 회원과 이용 시각을 모르는 계정은 남긴다", async () => {
+    const t = Date.now();
+    const list = [
+      guest("old", ago(91, t)),
+      guest("recent", ago(89, t)),
+      guest("unknown"),
+      guest("back", ago(91, t)),
+      { ...user("member", "m@example.com"), lastActiveAt: ago(900, t) },
+    ];
+    const gone: string[] = [];
+    const n = await purgeGuests(
+      {
+        listUsers: async (p) => (p ? { users: list.slice(3), next: null } : { users: list.slice(0, 3), next: "p2" }),
+        // 목록을 읽은 뒤 돌아온 사람
+        getUser: async (uid) => (uid === "back" ? guest("back", ago(0, t)) : list.find((u) => u.uid === uid) ?? null),
+        deleteUser: async (uid) => void gone.push(uid),
+      },
+      t,
+    );
+    expect([n, gone]).toEqual([1, ["old"]]);
+    expect(isExpiredGuest({ ...guest("x", ago(200, t)), email: "x@example.com" }, t)).toBe(false);
+  });
+
+  it("대시보드에서 회원과 비회원을 따로 센다", () => {
+    expect(memberSummary([user("a", "a@example.com"), guest("g")], false, Date.now())).toMatchObject({ total: 1, guests: 1 });
+  });
+});
+
 describe("회원 탈퇴", () => {
   const withdraw = (app: ReturnType<typeof setup>["app"], token?: string) => {
     const r = request(app).delete("/api/account");
@@ -239,7 +287,7 @@ describe("대시보드", () => {
     expect(dayKey(now)).toBe("2026-12-22");
     expect(lastDays(now, 2)).toEqual(["2026-12-21", "2026-12-22"]);
     const u = { ...user("a", "a@example.com"), createdAt: "2026-12-01T00:00:00Z", lastActiveAt: "2026-12-20T00:00:00Z" };
-    expect(memberSummary([u], true, now)).toEqual({ total: 1, newWeek: 0, activeWeek: 1, partial: true });
+    expect(memberSummary([u], true, now)).toEqual({ total: 1, guests: 0, newWeek: 0, activeWeek: 1, partial: true });
     expect(stageSummary([{ progress: { a: 3 }, collection: {} }, { progress: { a: 1 }, collection: {} }])).toEqual([
       { scenarioId: "a", reached: [2, 1, 1] },
     ]);

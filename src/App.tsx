@@ -9,7 +9,7 @@ import { Collection } from "./screens/Collection";
 import { Admin } from "./screens/Admin";
 import { Account } from "./screens/Account";
 import { useTheme } from "./theme";
-import { useAccount } from "./account";
+import { startGuest, useAccount } from "./account";
 import { api } from "./api";
 import { setSoundPrefs, useSoundPrefs } from "./sound";
 import { sceneFor, useMusic } from "./music";
@@ -100,7 +100,14 @@ export function App() {
         </div>
       </header>
       <main className="app-main">
-        {screen.name === "intro" && <Intro onStart={toSetup} />}
+        {screen.name === "intro" && <Intro
+            onStart={() => {
+              // 기다리지 않고 바로 넘어간다. 계정을 못 만들어도 연습은 할 수 있다
+              void startGuest();
+              toSetup();
+            }}
+            member={account.status === "signedIn" && !account.guest}
+          />}
         {screen.name === "setup" && (
           <Setup onStarted={(session) => setScreen({ name: "chat", session })} />
         )}

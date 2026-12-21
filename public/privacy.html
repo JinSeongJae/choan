@@ -57,6 +57,7 @@
     <details>
       <summary>이번에 바뀐 내용</summary>
       <ul>
+        <li>12월 28일부터 "비회원으로 시작하기"를 누르면 이름과 이메일 없이 임의의 고유 번호로 연습 기록을 저장해요. 90일 동안 쓰지 않으면 지워요.</li>
         <li>만 18세 이상만 이용할 수 있게 했어요.</li>
         <li>정보를 맡기는 회사의 국가, 시기, 방법, 보관 기간, 거부 방법을 자세히 적었어요.</li>
         <li>처리 근거, 지우는 방법, 안전하게 지키는 방법, 브라우저에 저장하는 정보를 추가했어요.</li>
@@ -73,16 +74,22 @@
     <table>
       <tr><th>언제</th><th>받는 정보</th><th>쓰는 곳</th><th>보관 기간</th></tr>
       <tr>
+        <td data-label="언제">비회원으로 시작할 때</td>
+        <td data-label="받는 정보">임의로 만든 계정 고유 번호, 접속 IP (이름·이메일은 받지 않음)</td>
+        <td data-label="쓰는 곳">내 기록을 다른 사람의 기록과 구분해 저장</td>
+        <td data-label="보관 기간">마지막으로 이용한 뒤 90일. 내 계정에서 바로 지울 수 있음 (Google 백업에서는 최대 180일 안에)</td>
+      </tr>
+      <tr>
         <td data-label="언제">구글로 로그인할 때 (선택)</td>
         <td data-label="받는 정보">구글 계정 이름, 이메일 주소, 계정 고유 번호</td>
         <td data-label="쓰는 곳">로그인, 내 기록을 내 계정에만 저장</td>
         <td data-label="보관 기간">탈퇴하면 바로 삭제 (Google 백업에서는 최대 180일 안에)</td>
       </tr>
       <tr>
-        <td data-label="언제">로그인한 상태로 연습을 마칠 때</td>
+        <td data-label="언제">비회원이나 구글 계정으로 연습을 마칠 때</td>
         <td data-label="받는 정보">도전 단계 기록, 속마음 도감(상대의 속마음·조건·최고 결과)</td>
-        <td data-label="쓰는 곳">다른 기기에서도 이어서 연습</td>
-        <td data-label="보관 기간">탈퇴하면 바로 삭제 (Google 백업에서는 최대 180일 안에)</td>
+        <td data-label="쓰는 곳">기록 저장, 구글 계정은 다른 기기에서도 이어서 연습</td>
+        <td data-label="보관 기간">비회원은 마지막 이용 후 90일. 탈퇴하거나 지우면 바로 삭제 (Google 백업에서는 최대 180일 안에)</td>
       </tr>
       <tr>
         <td data-label="언제">대화 연습 중</td>
@@ -106,7 +113,7 @@
     <p>로그인과 대화 연습에 필요한 정보는 이용자가 요청한 서비스를 제공하려고 처리해요(개인정보 보호법 제15조 제1항 제4호). 다른 사람이나 회사에 팔거나 제공하지 않아요.</p>
     <p>운영자는 문의 응대, 삭제 요청 처리, 오류 확인을 위해 가입자의 이름·이메일과 저장된 기록을 볼 수 있어요. 대화 내용은 저장하지 않아서 운영자도 볼 수 없어요.</p>
     <p>서비스를 고치고 비용을 관리하려고 방문 횟수, 대화 시작·완료 수, 기능 사용 횟수, AI 사용량을 날짜별 합계로만 세요. 누가 했는지와 대화 내용은 이 통계에 담지 않아요.</p>
-    <p>로그인하지 않아도 모든 연습을 할 수 있어요. 이때 기록은 이용자의 브라우저에만 저장돼요.</p>
+    <p>비회원으로도 모든 연습을 할 수 있어요. 12월 28일 전이거나 비회원 계정을 만들지 못하면 기록은 이용자의 브라우저에만 저장돼요. 90일이 지나 서버에서 지운 뒤에도 브라우저에 남은 기록은 이용자가 직접 지울 때까지 남아요.</p>
     <p>"내 말버릇"은 대화 내용 없이 밀린 순간의 종류(예: "스스로 물러섬")와 시각만, 로그인해도 이용자의 브라우저에만 저장해요. 도감 화면에서 언제든 지울 수 있어요.</p>
     <p>말로 입력하거나 음성 통화로 연습하면 브라우저의 음성 인식 기능이 소리를 글자로 바꿔요. 이때 소리가 브라우저 회사(예: 크롬은 Google)로 전송될 수 있어요. 서비스 서버는 소리를 받지 않고, 바뀐 글자만 받아요.</p>
     <p>대화에 이름, 전화번호, 주소 같은 개인정보는 넣지 말아 주세요.</p>
@@ -114,8 +121,8 @@
     <h2>2. 처리를 맡기는 곳 (국외 이전 포함)</h2>
     <table>
       <tr><th>받는 곳</th><th>맡기는 일</th><th>보내는 정보</th><th>국가 · 시기</th><th>보관 기간</th></tr>
-      <tr><td data-label="받는 곳">Google LLC (Firebase 로그인)</td><td data-label="맡기는 일">로그인</td><td data-label="보내는 정보">이름, 이메일, 계정 고유 번호, 접속 IP</td><td data-label="국가 · 시기">미국 · 로그인할 때</td><td data-label="보관 기간">탈퇴할 때까지 (백업은 최대 180일, IP는 몇 주)</td></tr>
-      <tr><td data-label="받는 곳">Google LLC (Firestore)</td><td data-label="맡기는 일">기록 저장</td><td data-label="보내는 정보">도전 단계, 속마음 도감, 관리자 접속기록</td><td data-label="국가 · 시기">한국(서울) · 기록을 저장할 때</td><td data-label="보관 기간">탈퇴할 때까지 (접속기록은 400일)</td></tr>
+      <tr><td data-label="받는 곳">Google LLC (Firebase 로그인)</td><td data-label="맡기는 일">로그인</td><td data-label="보내는 정보">계정 고유 번호, 접속 IP. 구글 로그인은 이름과 이메일도 보냄</td><td data-label="국가 · 시기">미국 · 비회원으로 시작하거나 로그인할 때</td><td data-label="보관 기간">회원은 탈퇴할 때까지, 비회원은 마지막 이용 후 90일 (백업은 최대 180일, IP는 몇 주)</td></tr>
+      <tr><td data-label="받는 곳">Google LLC (Firestore)</td><td data-label="맡기는 일">기록 저장</td><td data-label="보내는 정보">도전 단계, 속마음 도감, 관리자 접속기록</td><td data-label="국가 · 시기">한국(서울) · 기록을 저장할 때</td><td data-label="보관 기간">회원은 탈퇴할 때까지, 비회원은 마지막 이용 후 90일 (접속기록은 400일)</td></tr>
       <tr><td data-label="받는 곳">Google LLC (Gemini API)</td><td data-label="맡기는 일">AI 상대의 대답 만들기</td><td data-label="보내는 정보">대화 중 입력한 말, 직접 넣은 상황</td><td data-label="국가 · 시기">Google 시설이 있는 국가 · 말을 보낼 때</td><td data-label="보관 기간">정책 위반 확인용으로 55일</td></tr>
       <tr><td data-label="받는 곳">Google LLC (Cloud Text-to-Speech)</td><td data-label="맡기는 일">상대 대사를 목소리로 읽기</td><td data-label="보내는 정보">AI 상대의 대사 (내가 한 말은 보내지 않음)</td><td data-label="국가 · 시기">Google 시설이 있는 국가 · 목소리를 켰을 때</td><td data-label="보관 기간">이 서비스는 저장하지 않음</td></tr>
       <tr><td data-label="받는 곳">Render Services, Inc.</td><td data-label="맡기는 일">서비스 서버 운영</td><td data-label="보내는 정보">서비스 이용 중 오가는 정보, 접속 IP</td><td data-label="국가 · 시기">싱가포르 · 이용하는 동안</td><td data-label="보관 기간">대화는 최대 6시간, 서버 로그는 7일</td></tr>
@@ -123,7 +130,7 @@
     <ul>
       <li><strong>보내는 방법:</strong> 암호화된 인터넷 연결(HTTPS)로 보내요.</li>
       <li><strong>Gemini API:</strong> 유료 등급을 쓰고 있어서, Google은 보낸 내용을 자사 제품 개선에 쓰지 않는다고 약관에서 밝혀요.</li>
-      <li><strong>거부하는 방법:</strong> 로그인하지 않으면 Firebase로 계정 정보를 보내지 않아요. 목소리를 끄면 Text-to-Speech로 보내지 않아요. AI와 서버로 보내는 것은 꼭 필요해서, 원하지 않으면 대화 연습을 이용할 수 없어요.</li>
+      <li><strong>거부하는 방법:</strong> 구글로 로그인하지 않으면 이름과 이메일을 보내지 않아요. 비회원 기록은 내 계정에서 언제든 지울 수 있어요. 목소리를 끄면 Text-to-Speech로 보내지 않아요. AI와 서버로 보내는 것은 꼭 필요해서, 원하지 않으면 대화 연습을 이용할 수 없어요.</li>
       <li><strong>연락처:</strong> Google <a href="https://policies.google.com/privacy">policies.google.com/privacy</a> · Render <a href="mailto:privacy@render.com">privacy@render.com</a></li>
     </ul>
 

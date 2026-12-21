@@ -21,9 +21,9 @@ erDiagram
     USERS ||--o{ CARD : "안에 담는다"
 
     AUTH["로그인 계정 (Firebase Authentication)"] {
-        string uid PK "구글 로그인 고유 번호"
-        string email "이메일"
-        string displayName "이름"
+        string uid PK "계정 고유 번호"
+        string email "이메일, 비회원은 없음"
+        string displayName "이름, 비회원은 없음"
     }
     USERS["users 문서"] {
         string uid PK "문서 ID"
@@ -54,6 +54,7 @@ erDiagram
 ```
 
 - `progress`와 `collection`은 별도 컬렉션이 아니라 **`users` 문서 안의 map**입니다. 문서 하나를 한 번에 저장하므로 둘 중 하나만 저장되는 일은 없습니다.
+- **비회원**은 Firebase 익명 계정입니다. 회원과 같은 `users/{uid}`를 쓰고, 구글을 연결해도 `uid`가 그대로라 데이터를 옮기지 않습니다.
 - `stats`는 누구의 기록인지 알 수 없게 어디에도 연결하지 않아서 그림에 없습니다.
 - `adminLogs`는 회원 번호만 적어 두고 탈퇴해도 남기 때문에 그림에 없습니다.
 
@@ -113,10 +114,10 @@ erDiagram
 
 | 기능 | 언제 | 코드 |
 |---|---|---|
-| **Create** | 로그인한 뒤 저장할 기록이 처음 생길 때 | `src/account.ts` `syncWith` |
+| **Create** | 비회원으로 시작하거나 로그인한 뒤 저장할 기록이 처음 생길 때 | `src/account.ts` `syncWith` |
 | **Read** | 로그인할 때, 결과를 저장하기 전 | `src/account.ts` `syncWith` |
 | **Update** | 연습 결과가 나왔을 때. 기존 기록과 합치고, 바뀐 것이 없으면 쓰지 않는다 | `shared/records.ts` `mergeRecords` |
-| **Delete** | 회원 탈퇴할 때. 서버가 계정을 잠그고 문서와 계정을 지운다 | `server/admin/firebase.ts` `eraseUser` |
+| **Delete** | 회원 탈퇴, 비회원의 기록 지우기, 비회원이 90일 동안 쓰지 않을 때. 서버가 계정을 잠그고 문서와 계정을 지운다 | `server/admin/firebase.ts` `eraseUser` |
 
 ### 기록을 잃지 않는 방법
 

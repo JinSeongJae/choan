@@ -1,4 +1,5 @@
-// 로그인(구글, Firebase)과 계정에 기록 저장.
+// 비회원(Firebase 익명 로그인)·구글 로그인과 계정에 기록 저장.
+// - 비회원은 이름·이메일 없이 임의의 번호(uid)만 받는다. 구글로 로그인하면 같은 번호에 연결된다
 // - 서버(/api/config)에 Firebase 설정이 없으면 로그인 기능 자체가 꺼진다 (버튼이 안 나온다)
 // - Firebase 코드는 설정이 있을 때만 불러온다 (첫 화면을 무겁게 하지 않게)
 // - 기록은 언제나 브라우저에 먼저 쓴다. 로그인해 있으면 계정 기록(Firestore users/{uid})과 합쳐서 양쪽에 저장한다
@@ -18,6 +19,8 @@ export type AccountStatus = "off" | "loading" | "signedOut" | "signedIn";
 
 export interface AccountState {
   status: AccountStatus;
+  /** 비회원(익명) 계정인지 */
+  guest: boolean;
   name: string | null;
   email: string | null;
   /** 관리자 화면을 보여 줄지 (실제 권한은 서버가 요청마다 확인한다) */
@@ -32,6 +35,7 @@ export interface AccountState {
 
 let state: AccountState = {
   status: "loading",
+  guest: false,
   name: null,
   email: null,
   admin: false,
@@ -212,20 +216,92 @@ async function init() {
   }
   fb.A.onAuthStateChanged(fb.auth, (user) => {
     if (!user) {
-      set({ status: "signedOut", name: null, email: null, admin: false });
+      set({ status: "signedOut", guest: false, name: null, email: null, admin: false });
       return;
     }
-    set({ status: "signedIn", name: user.displayName, email: user.email, admin: false, busy: true, error: null });
-    void checkAdmin(user);
+    set({ status: "signedIn", guest: user.isAnonymous, name: user.displayName, email: user.email, admin: false, busy: true, error: null });
+    if (!user.isAnonymous) void checkAdmin(user);
     syncWith(user)
       .catch((e: unknown) => set({ error: message(e) }))
       .finally(() => set({ busy: false }));
   });
 }
 
-if (typeof window !== "undefined") void init();
+const ready = typeof window !== "undefined" ? init() : Promise.resolve();
 
 // ── 화면에서 부르는 것 ──────────────────────────────────────
+
+/** 이 브라우저에서 비회원 계정을 막 만든 시각 (다른 탭이 겹쳐 만들지 않게) */
+const GUEST_KEY = "ttr.guest";
+const GUEST_WAIT_MS = 5000;
+let starting: Promise<void> | null = null;
+
+/**
+ * 비회원으로 시작하기. 이미 로그인돼 있으면(비회원·구글) 그 계정을 그대로 쓰고, 없을 때만 새로 만든다.
+ * 만들지 못해도(콘솔에서 꺼짐·오프라인·한도 초과) 연습은 할 수 있고, 기록은 브라우저에만 남는다.
+ */
+export function startGuest(): Promise<void> {
+  starting ??= ready
+    .then(() => (navigator.locks ? navigator.locks.request(GUEST_KEY, makeGuest) : makeGuest()))
+    .catch(() => {})
+    .finally(() => {
+      starting = null;
+    });
+  return starting;
+}
+
+async function makeGuest() {
+  if (!fb) return;
+  const { auth, A } = fb;
+  await auth.authStateReady();
+  // 방금 다른 탭이 만들었으면 그 계정이 이 탭에도 전해질 때까지 기다린다
+  const madeAt = () => {
+    try {
+      return Number(localStorage.getItem(GUEST_KEY)) || 0;
+    } catch {
+      return 0;
+    }
+  };
+  while (!auth.currentUser && Math.abs(Date.now() - madeAt()) < GUEST_WAIT_MS) await new Promise((r) => setTimeout(r, 200));
+  if (auth.currentUser) return;
+  await A.signInAnonymously(auth);
+  try {
+    localStorage.setItem(GUEST_KEY, String(Date.now()));
+  } catch {
+    // 저장소를 못 쓰면 탭 사이 확인만 빠진다
+  }
+}
+
+function forgetGuest() {
+  try {
+    localStorage.removeItem(GUEST_KEY);
+  } catch {
+    // 지울 것이 없다
+  }
+}
+
+/** 비회원 계정에 구글을 연결한다. 이미 가입한 구글 계정이면 그 계정으로 바꾸고 기록을 합친 뒤 비회원 계정을 지운다 */
+async function upgradeGuest(guest: User, provider: InstanceType<AuthMod["GoogleAuthProvider"]>) {
+  const { auth, A } = fb!;
+  try {
+    const { user } = await A.linkWithPopup(guest, provider);
+    // 번호(uid)가 그대로라 로그인 알림이 오지 않는다. 화면을 직접 바꾼다
+    const google = user.providerData.find((p) => p.providerId === "google.com");
+    await user.getIdToken(true);
+    set({ guest: false, name: user.displayName ?? google?.displayName ?? null, email: user.email ?? google?.email ?? null });
+    void checkAdmin(user);
+  } catch (e) {
+    const code = (e as { code?: string })?.code;
+    const credential = A.GoogleAuthProvider.credentialFromError(e as import("firebase/app").FirebaseError);
+    if ((code !== "auth/credential-already-in-use" && code !== "auth/email-already-in-use") || !credential) throw e;
+    const oldToken = await guest.getIdToken();
+    const { user } = await A.signInWithCredential(auth, credential);
+    // 기록이 구글 계정에 저장된 것을 확인한 뒤에만 비회원 계정을 지운다. 실패하면 남고, 보관 기간이 지나면 서버가 지운다
+    await syncWith(user);
+    await fetch("/api/account", { method: "DELETE", headers: { Authorization: `Bearer ${oldToken}` } }).catch(() => {});
+  }
+  forgetGuest();
+}
 
 /** 구글 로그인 (버튼을 누를 때 바로 불러야 팝업이 막히지 않는다) */
 export async function signIn() {
@@ -234,7 +310,9 @@ export async function signIn() {
   try {
     const provider = new fb.A.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
-    await fb.A.signInWithPopup(fb.auth, provider);
+    const now = fb.auth.currentUser;
+    if (now?.isAnonymous) await upgradeGuest(now, provider);
+    else await fb.A.signInWithPopup(fb.auth, provider);
     // 이후는 onAuthStateChanged가 기록을 합친다
   } catch (e) {
     set({ error: message(e) });
@@ -283,15 +361,16 @@ export function saveToAccount() {
 }
 
 /**
- * 회원 탈퇴. 구글 확인을 한 번 더 받고(버튼을 누를 때 바로 띄워야 팝업이 안 막힌다), 서버가 기록과 계정을 지운다.
+ * 회원 탈퇴 (비회원은 기록 모두 지우기. 다시 확인할 로그인 수단이 없어 바로 지운다). 구글 확인을 한 번 더 받고(버튼을 누를 때 바로 띄워야 팝업이 안 막힌다), 서버가 기록과 계정을 지운다.
  * 브라우저에서 직접 지우면 기록 삭제와 계정 삭제 사이에 다른 기기가 기록을 다시 만들 수 있어서 서버에 맡긴다.
  * 성공하면 이 브라우저의 기록도 지우고 true
  */
 export async function deleteAccount(): Promise<boolean> {
-  if (!fb?.auth.currentUser) return false;
+  const user = fb?.auth.currentUser;
+  if (!fb || !user) return false;
   set({ busy: true, error: null });
   try {
-    const token = await freshIdToken();
+    const token = user.isAnonymous ? await user.getIdToken() : await freshIdToken();
     const res = await fetch("/api/account", { method: "DELETE", headers: { Authorization: `Bearer ${token}` } }).catch(() => {
       throw new Error("인터넷 연결을 확인해 주세요.");
     });
@@ -300,6 +379,7 @@ export async function deleteAccount(): Promise<boolean> {
       throw new Error(body?.error ?? "탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
     }
     clearLocal();
+    forgetGuest();
     await fb.A.signOut(fb.auth);
     return true;
   } catch (e) {

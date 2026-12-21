@@ -74,7 +74,7 @@ export function Admin() {
       ) : (
         <>
       <p className="muted">
-        가입자 {users.length}명{next ? " 이상" : ""}
+        회원 {users.filter((u) => !u.guest).length}명 · 비회원 {users.filter((u) => u.guest).length}명{next ? " 이상" : ""}
       </p>
       <div className="field">
         <label htmlFor="admin-q">이름·이메일 찾기</label>
@@ -93,7 +93,7 @@ export function Admin() {
           <li key={u.uid}>
             <button type="button" className="option" onClick={() => setOpen(u)}>
               <span className="option-text">
-                <strong>{u.name ?? "이름 없음"}</strong>
+                <strong>{u.guest ? "비회원" : (u.name ?? "이름 없음")}</strong>
                 <small>{u.email ?? u.uid}</small>
                 <small>
                   가입 {day(u.createdAt)} · 최근 접속 {day(u.lastActiveAt)}
@@ -206,9 +206,9 @@ function Detail({ user, onBack, onDeleted }: { user: AdminUser; onBack: () => vo
       <button type="button" className="text-button" onClick={onBack} disabled={busy}>
         ‹ 목록으로
       </button>
-      <h2 id="admin-user">{user.name ?? "이름 없음"}</h2>
+      <h2 id="admin-user">{user.guest ? "비회원" : (user.name ?? "이름 없음")}</h2>
       <p className="muted">
-        {user.email ?? "이메일 없음"}
+        {user.email ?? (user.guest ? user.uid : "이메일 없음")}
         <br />
         가입 {day(user.createdAt)} · 최근 접속 {day(user.lastActiveAt)}
       </p>

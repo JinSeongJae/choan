@@ -6,7 +6,7 @@ import { cert, initializeApp } from "firebase-admin/app";
 import { getAuth, type UserRecord } from "firebase-admin/auth";
 import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
 import type { Counts } from "../../shared/adminStats";
-import type { AccessLog, AdminUser } from "../../shared/admin";
+import { isExpiredGuest, type AccessLog, type AdminUser } from "../../shared/admin";
 
 export interface AdminBackend {
   /**
@@ -54,6 +54,31 @@ export async function eraseUser(s: {
   await s.deleteRecord().catch(() => console.error("[account] 마지막 기록 확인 삭제에 실패했습니다"));
 }
 
+/** 한 번에 지우는 비회원 계정 수 한도 */
+const PURGE_MAX = 200;
+
+/**
+ * 90일 동안 쓰지 않은 비회원 계정과 기록을 지운다. 회원은 건드리지 않는다.
+ * 목록을 읽은 뒤 돌아왔거나 구글을 연결했을 수 있어서, 지우기 직전에 다시 확인한다.
+ */
+export async function purgeGuests(b: Pick<AdminBackend, "listUsers" | "getUser" | "deleteUser">, now = Date.now()): Promise<number> {
+  let deleted = 0;
+  let page: string | undefined;
+  const expired: string[] = [];
+  do {
+    const r = await b.listUsers(page);
+    expired.push(...r.users.filter((u) => isExpiredGuest(u, now)).map((u) => u.uid));
+    page = r.next ?? undefined;
+  } while (page && expired.length < PURGE_MAX);
+  for (const uid of expired.slice(0, PURGE_MAX)) {
+    const fresh = await b.getUser(uid);
+    if (!fresh || !isExpiredGuest(fresh, now)) continue;
+    await b.deleteUser(uid);
+    deleted++;
+  }
+  return deleted;
+}
+
 export interface AdminDeps {
   backend: AdminBackend;
   /** 관리자 이메일 (소문자) */
@@ -69,6 +94,7 @@ const MAX_ALL = 2000;
 
 const toUser = (u: UserRecord): AdminUser => ({
   uid: u.uid,
+  guest: u.providerData.length === 0 && !u.email && !u.phoneNumber,
   name: u.displayName ?? null,
   email: u.email ?? null,
   createdAt: u.metadata.creationTime ?? null,

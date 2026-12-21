@@ -30,8 +30,8 @@ export interface DayStats {
 }
 
 export interface AdminOverview {
-  members: { total: number; newWeek: number; activeWeek: number; /** 너무 많아 일부만 셌는가 */ partial: boolean };
-  /** 상황별로 단계마다 달성한 회원 수. reached[0] = 1단계 이상 */
+  members: { total: number; /** 비회원 계정 수 */ guests: number; newWeek: number; activeWeek: number; /** 너무 많아 일부만 셌는가 */ partial: boolean };
+  /** 상황별로 단계마다 달성한 사람 수 (비회원 포함). reached[0] = 1단계 이상 */
   stages: { scenarioId: string; reached: number[] }[];
   /** 오래된 날부터 오늘까지 7일 */
   days: DayStats[];
@@ -59,9 +59,11 @@ export function toDayStats(day: string, raw: unknown, cost: (input: number, outp
 const WEEK = 7 * 86_400_000;
 const within = (s: string | null, now: number) => s !== null && now - Date.parse(s) <= WEEK;
 
-export function memberSummary(users: AdminUser[], partial: boolean, now: number): AdminOverview["members"] {
+export function memberSummary(all: AdminUser[], partial: boolean, now: number): AdminOverview["members"] {
+  const users = all.filter((u) => !u.guest);
   return {
     total: users.length,
+    guests: all.length - users.length,
     newWeek: users.filter((u) => within(u.createdAt, now)).length,
     activeWeek: users.filter((u) => within(u.lastActiveAt, now)).length,
     partial,
