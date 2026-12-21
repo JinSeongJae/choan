@@ -1,0 +1,100 @@
+# 기술 설계서: 어려운 대화 리허설
+
+| 항목 | 내용 |
+|---|---|
+| 작성일 | 2026-12-21 |
+| 서비스 | https://tough-talk-rehearsal.onrender.com |
+| 관련 문서 | [PRD](docs/prd.md) · [ERD](docs/erd.md) · [보안 규칙](firestore.rules) · [다음 작업](docs/next-steps.md) |
+
+연봉 협상처럼 말하기 어려운 대화를, 쉽게 넘어가지 않는 AI 상대와 미리 연습하는 웹 서비스입니다.
+
+## 1. 구조
+
+```mermaid
+flowchart LR
+    B["브라우저 (React)"] -->|"/api"| S["서버 (Express)"]
+    S -->|"판정·대사·조언"| G["Gemini API"]
+    S -->|"상대 대사"| T["Google Cloud TTS"]
+    B -->|"로그인·기록 저장"| F["Firebase Auth·Firestore"]
+```
+
+| 영역 | 기술 | 위치 |
+|---|---|---|
+| 화면 | React, TypeScript, Vite | `src/` |
+| 서버 | Node.js, Express, zod | `server/` |
+| 공용 타입·규칙 | TypeScript | `shared/` |
+| 데이터베이스·로그인 | Firebase Firestore, Authentication | `src/account.ts`, `firestore.rules` |
+| 배포 | Render (`main` 푸시 시 자동 배포) | `render.yaml` |
+
+**대화 한 턴:** 위험 낱말 검사 → AI가 발언 판정 → 규칙 엔진이 양보 단계 결정 → AI가 대사 작성 → 숨은 조건이 새는지 검사 → 응답
+
+**주요 결정**
+- 양보 여부는 AI가 아니라 서버 규칙이 정합니다. AI가 쉽게 설득당하는 것을 막기 위해서입니다.
+- 상대의 숨은 조건은 결과 화면 전까지 서버에만 둡니다.
+- Supabase 대신 Firebase를 씁니다. 무료 Supabase 프로젝트는 활동이 적으면 일시 정지될 수 있기 때문입니다.
+
+## 2. 데이터 사전
+
+Firestore 컬렉션은 `users` 하나이고, 도감 카드는 그 안에 map으로 들어 있습니다. 카드의 전체 필드는 [ERD](docs/erd.md)에 있습니다.
+
+| 테이블 | 필드 | 자료형 | 필수 | 키 | 설명 |
+|---|---|---|---|---|---|
+| users | uid | string | 필수 | PK | 문서 ID, 로그인 사용자 고유 번호 |
+| users | v | int | 필수 | | 기록 형식 버전 |
+| users | progress | map | 필수 | | 상황별 최고 단계 |
+| users | collection | map | 필수 | | 도감 카드 모음 |
+| users | updatedAt | timestamp | 필수 | | 마지막 저장 시각 |
+| collection(카드) | scenarioId | string | 필수 | PK(복합) | 상황 ID |
+| collection(카드) | personalityId | string | 필수 | PK(복합) | 상대 성격 ID |
+| collection(카드) | bestLevel | int | 선택 | | 최고 합의 단계 |
+
+대화 내용은 DB에 저장하지 않습니다. 서버 메모리에만 두고 최대 6시간 뒤 지웁니다.
+
+## 3. 보안
+
+- **접근 권한:** 로그인한 사용자가 본인 문서만 읽고, 쓰고, 지울 수 있습니다. 그 밖의 경로는 모두 거부합니다.
+- **입력 검사:** 정해진 필드 4개만 허용하고 자료형과 개수를 확인합니다.
+- **키 보관:** 로컬은 `.env`(Git 제외), 배포는 Render 환경변수에 둡니다. Gemini·음성 키는 브라우저로 보내지 않습니다.
+- **비용 보호:** IP별 요청 횟수와 하루 AI 요청 수(3,000번)를 제한합니다.
+
+## 4. 외부 API
+
+| API | 용도 | 오류 대응 | 환경변수 |
+|---|---|---|---|
+| Gemini | 판정, 대사, 조언, 대본 카드 | 시간 제한 25초(긴 작업 60초). 형식이 틀리면 기본값 사용, 호출이 실패하면 그 턴을 취소하고 안내 | `GEMINI_API_KEY` |
+| Google Cloud TTS | 상대 목소리 | 시간 제한 15초. 실패하면 글자로 계속 | `GOOGLE_TTS_API_KEY` |
+| Firebase | 로그인, 기록 저장 | 오류별 안내, 브라우저 기록은 유지 | `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID` |
+
+## 5. 테스트 기록 (2026-12-21)
+
+자동 테스트 307개를 통과했습니다 (`npm test`).
+
+| ID | 상황 | 실제 결과 | 확인한 곳 | 판정 |
+|---|---|---|---|---|
+| TC-01 | 정상 등록 | 대화 생성 201, 발언 200, 상대 대답 받음 | 배포 사이트 | 통과 |
+| TC-02 | 조회 | 재조회 200, 대화 3개와 1턴 일치 | 배포 사이트 | 통과 |
+| TC-03 | 잘못된 입력 | 공백 400, 501자 400, 없는 상황 404 | 배포 사이트 | 통과 |
+| TC-04 | 다른 사용자 접근 차단 | 비로그인 읽기 403. 다른 계정으로 로그인한 경우는 확인 전 | 배포 DB | 진행 중 |
+| TC-05 | 되감기 | 0% → 4%, 관계 0 → +2 | 자동 테스트 | 통과 |
+| TC-06 | AI 연결 오류 | 502 안내, 그 턴은 취소 | 자동 테스트 | 통과 |
+
+## 6. 실행 방법
+
+Node.js 22.12 이상이 필요합니다.
+
+```bash
+npm install
+# .env.example을 .env로 복사하고 GEMINI_API_KEY 입력
+npm run dev
+```
+
+http://localhost:5173 을 엽니다. 음성과 로그인은 키가 없으면 꺼지고, 나머지는 그대로 동작합니다.
+
+## 7. 미해결 문제와 다음 작업
+
+- 음성 통화를 실제 마이크로 확인
+- 다른 계정으로 로그인했을 때 접근이 차단되는지 확인
+- 회원 탈퇴 시 계정과 기록이 지워지는지 확인
+- 대화 도중 새로고침하면 첫 화면으로 돌아가는 문제
+- 상담 번호를 공식 출처로 재확인
+- 사용자 5~10명 사용성 테스트
