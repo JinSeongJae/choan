@@ -102,24 +102,34 @@ async function userDoc(uid: string) {
   return F.doc(db, "users", uid);
 }
 
-/** 계정 기록을 읽어 브라우저 기록과 합치고, 합친 기록을 양쪽에 저장한다 */
+/**
+ * 계정 기록을 읽어 브라우저 기록과 합치고, 합친 기록을 양쪽에 저장한다.
+ * 읽기와 쓰기를 트랜잭션으로 묶는다: 그 사이 다른 기기가 저장하면 다시 읽고 합쳐서, 서로의 기록을 덮어쓰지 않는다.
+ * 오프라인이면 실패하고 브라우저 기록은 그대로 남아, 다음 동기화 때 합쳐진다.
+ */
 async function syncWith(user: User) {
-  const { F } = await getStore();
+  const { F, db } = await getStore();
   const ref = await userDoc(user.uid);
-  const snap = await F.getDoc(ref);
-  const remote = parseRecords(snap.exists() ? snap.data() : {});
-  const merged = mergeRecords(remote, localRecords());
-  storeLocal(merged);
-  // 계정 기록에 더할 게 없으면 쓰지 않는다 (무료 한도: 하루 쓰기 2만 번)
-  const changed = JSON.stringify(merged) !== JSON.stringify(remote);
-  if (!isEmpty(merged) && (changed || !snap.exists())) {
-    await F.setDoc(ref, {
-      v: RECORDS_VERSION,
-      progress: merged.progress,
-      collection: merged.collection,
-      updatedAt: F.serverTimestamp(),
-    });
-  }
+  const merged = await F.runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    const remote = parseRecords(snap.exists() ? snap.data() : {});
+    const next = mergeRecords(remote, localRecords());
+    // 계정 기록에 더할 게 없으면 쓰지 않는다 (무료 한도: 하루 쓰기 2만 번)
+    const changed = JSON.stringify(next) !== JSON.stringify(remote);
+    if (!isEmpty(next) && (changed || !snap.exists())) {
+      tx.set(ref, {
+        v: RECORDS_VERSION,
+        progress: next.progress,
+        collection: next.collection,
+        updatedAt: F.serverTimestamp(),
+      });
+    }
+    return next;
+  });
+  // 저장하는 동안 로그아웃했거나 계정이 바뀌었으면, 지운 기록을 이 브라우저에 되살리지 않는다
+  if (fb?.auth.currentUser?.uid !== user.uid) return;
+  // 저장하는 동안 브라우저에 새로 생긴 기록을 덮지 않도록 한 번 더 합친다
+  storeLocal(mergeRecords(merged, localRecords()));
   set({ recordsVersion: state.recordsVersion + 1 });
 }
 
@@ -222,7 +232,7 @@ export async function signOut() {
 export function saveToAccount() {
   const user = fb?.auth.currentUser;
   if (!user) return;
-  set({ busy: true });
+  set({ busy: true, error: null });
   syncWith(user)
     .catch((e: unknown) => set({ error: message(e) }))
     .finally(() => set({ busy: false }));

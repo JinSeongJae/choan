@@ -65,6 +65,8 @@ erDiagram
 | **Update** | 연습 결과가 나왔을 때. 기존 기록과 합치고, 바뀐 것이 없으면 쓰지 않는다 | `shared/records.ts` `mergeRecords` |
 | **Delete** | 회원 탈퇴할 때. 문서를 지운 뒤 계정을 지운다 | `src/account.ts` `deleteAccount` |
 
+읽기와 쓰기는 **트랜잭션 하나로** 묶습니다. 여러 기기가 동시에 저장하면 Firestore가 다시 읽고 합치므로 서로의 기록을 덮어쓰지 않습니다. 오프라인이면 저장에 실패하고, 브라우저에 남은 기록을 다음 동기화 때 합칩니다.
+
 > [!IMPORTANT]
 > 로그인한 사용자는 본인 문서만 읽고 쓸 수 있습니다. 규칙은 [firestore.rules](../firestore.rules)에 있습니다. 관리자 화면의 조회와 삭제는 서버를 거칩니다.
 
