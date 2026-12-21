@@ -15,27 +15,27 @@ Firestore(NoSQL)를 씁니다. 컬렉션은 **두 개뿐**입니다.
 
 ```mermaid
 erDiagram
-    AUTH["로그인 계정 (Firebase Authentication)"] ||--o| USERS["users 문서"] : "uid가 같다"
-    USERS ||--o{ PROGRESS["progress 항목 (users 안의 map)"] : "안에 담는다"
-    USERS ||--o{ CARD["collection 항목 (users 안의 map)"] : "안에 담는다"
+    AUTH ||--o| USERS : "uid가 같다"
+    USERS ||--o{ PROGRESS : "안에 담는다"
+    USERS ||--o{ CARD : "안에 담는다"
 
-    AUTH {
+    AUTH["로그인 계정 (Firebase Authentication)"] {
         string uid PK "구글 로그인 고유 번호"
         string email "이메일"
         string displayName "이름"
     }
-    USERS {
+    USERS["users 문서"] {
         string uid PK "문서 ID"
         int v "저장 형식 버전, 지금은 1"
         map progress "상황별 최고 단계"
         map collection "도감 카드 모음"
         timestamp updatedAt "마지막 저장 시각"
     }
-    PROGRESS {
+    PROGRESS["progress 항목 (users 안의 map)"] {
         string key "상황 ID, 예: salary"
         int value "달성한 최고 단계"
     }
-    CARD {
+    CARD["collection 항목 (users 안의 map)"] {
         string key "상황:성격, 예: salary:rulebook"
         string scenarioId "상황 ID"
         string personalityId "상대 성격 ID"
