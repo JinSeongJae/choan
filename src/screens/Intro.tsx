@@ -215,7 +215,7 @@ export function Intro({ onStart, member }: { onStart: () => void; member: boolea
         </div>
         <p className="fine r">
           연습용 서비스예요. 지금 실제로 위험하다면 <a href="tel:112">112</a>, 마음이 많이 힘들다면{" "}
-          <a href="tel:109">109</a>로 연락하세요. 대화는 저장하지 않아요.
+          <a href="tel:109">109</a>로 연락하세요. 대화는 저장하지 않아요. 상대 캐릭터 그림과 대사는 AI가 만들었어요.
         </p>
       </section>
 
