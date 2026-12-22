@@ -80,7 +80,7 @@ export function Admin() {
         <label htmlFor="admin-q">이름·이메일 찾기</label>
         <input id="admin-q" type="search" value={query} onChange={(e) => setQuery(e.target.value)} />
       </div>
-      <p role="status" className="script-note">
+      <p role="status" className="status-note">
         {note}
       </p>
       {error && (

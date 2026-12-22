@@ -1,7 +1,6 @@
 // 브라우저는 우리 서버(/api)만 부른다. LLM 키나 숨은 조건은 브라우저에 없다.
 import type { AccessLog, AdminUserDetail, AdminUserList } from "../shared/admin";
 import type { AdminOverview } from "../shared/adminStats";
-import type { ScriptCard } from "../shared/card";
 import type {
   CustomScenarioRequest,
   CustomScenarioResponse,
@@ -63,7 +62,6 @@ export const api = {
     call<SessionView>(`/sessions/${id}/rewind`, { method: "POST", body: JSON.stringify({ turn }) }),
   feedback: (id: string) => call<FeedbackReport>(`/sessions/${id}/feedback`),
   callStarted: (id: string) => call<{ ok: true }>(`/sessions/${id}/call`, { method: "POST" }),
-  card: (id: string) => call<ScriptCard>(`/sessions/${id}/card`, { method: "POST" }),
   swapStart: (id: string) => call<SwapView>(`/sessions/${id}/swap`, { method: "POST" }),
   swapTurn: (id: string, text: string) =>
     call<SwapView>(`/sessions/${id}/swap/turns`, { method: "POST", body: JSON.stringify({ text }) }),

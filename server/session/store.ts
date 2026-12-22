@@ -9,7 +9,6 @@ import type { EngineState, TurnEvents, ActingDirective } from "../engine/engine"
 import type { EngineRules } from "../engine/rules";
 import type { Judgment } from "../engine/judgment";
 import type { Scenario } from "../scenarios/schema";
-import type { ScriptCard } from "../../shared/card";
 import type { SwapState } from "../swap/swap";
 import { emptyUsage, type Usage } from "../llm/usage";
 
@@ -47,8 +46,6 @@ export interface Session {
   pastAttempts: AttemptSummary[];
   /** 피드백 보고서 (대화가 끝난 뒤 한 번만 만든다) */
   feedback?: Promise<FeedbackReport>;
-  /** 실전 대본 카드 (누를 때 한 번만 만든다) */
-  card?: Promise<ScriptCard>;
   /** 역할 바꾸기 대화 */
   swap?: SwapState;
   /** 이 세션(되감기 포함)에서 쓴 AI 토큰 (비용 측정용, 대화 내용은 없음) */

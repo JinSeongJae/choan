@@ -94,7 +94,7 @@ erDiagram
 |---|---|
 | visits | 사이트 방문 (탭마다 한 번) |
 | starts, finishes, rewinds | 대화 시작, 끝까지 함, 되감기 |
-| cards, swaps, calls | 대본 카드, 역할 바꾸기, 음성 통화 |
+| swaps, calls | 역할 바꾸기, 음성 통화 (cards는 실전 대본 카드를 없애며 2026-12-22부터 세지 않음) |
 | scenarios | 상황별 시작 횟수 (map) |
 | aiCalls, aiInput, aiOutput, ttsChars | AI 호출·토큰, 음성 글자 수 |
 

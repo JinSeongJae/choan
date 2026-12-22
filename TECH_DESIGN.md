@@ -85,7 +85,7 @@ sequenceDiagram
 
 | API | 용도 | 오류 대응 | 환경변수 |
 |---|---|---|---|
-| Gemini | 판정, 대사, 조언, 대본 카드 | 시간 제한 25초(긴 작업 60초). 형식이 틀리면 기본값 사용, 호출이 실패하면 그 턴을 취소하고 안내 | `GEMINI_API_KEY` |
+| Gemini | 판정, 대사, 조언 | 시간 제한 25초(긴 작업 60초). 형식이 틀리면 기본값 사용, 호출이 실패하면 그 턴을 취소하고 안내 | `GEMINI_API_KEY` |
 | Google Cloud TTS | 상대 목소리 | 시간 제한 15초. 실패하면 글자로 계속 | `GOOGLE_TTS_API_KEY` |
 | Firebase | 로그인, 기록 저장 | 오류별 안내, 브라우저 기록은 유지 | `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, `FIREBASE_PROJECT_ID`, `FIREBASE_APP_ID` |
 | Firebase (서버) | 관리자 화면, 익명 통계, 회원 탈퇴 | 통계 저장에 실패하면 다음에 다시 저장. 키가 없으면 기능이 꺼짐 | `FIREBASE_SERVICE_ACCOUNT`, `ADMIN_EMAIL` |

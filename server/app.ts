@@ -25,7 +25,6 @@ import { rewind, RewindError } from "./session/rewind";
 import { detectRiskKeywords } from "./safety/detect";
 import { safetyNotice, type SafetyCategory } from "../shared/safety";
 import { buildReport, llmCoach, type Coach } from "./feedback/report";
-import { buildCard, llmCard, type CardWriter } from "./card/card";
 import {
   llmSwapActor,
   llmSwapReflector,
@@ -51,7 +50,6 @@ export interface AppDeps {
   act: (input: ActInput) => Promise<ActOutput>;
   store: SessionStore;
   coach: Coach;
-  writeCard: CardWriter;
   swapActor: SwapActor;
   swapReflector: SwapReflector;
   generateScenario: ScenarioGenerator;
@@ -108,7 +106,6 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     act,
     store: new SessionStore(),
     coach: llmCoach,
-    writeCard: llmCard,
     swapActor: llmSwapActor,
     swapReflector: llmSwapReflector,
     generateScenario: llmGenerateScenario,
@@ -399,20 +396,6 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     if (!s.state.ended) throw new HttpError(409, "대화가 끝난 뒤에 쓸 수 있습니다");
     return s;
   }
-
-  // 실전 대본 카드: 사용자가 누를 때만 만든다 (AI 비용)
-  app.post("/api/sessions/:id/card", limit("feedback"), async (req, res) => {
-    const s = finished(req.params.id as string);
-    if (!s.card) stats.add("cards");
-    const pending = (s.card ??= withUsage(s.usage, () => buildCard(s, deps.writeCard)));
-    try {
-      res.json(await pending);
-    } catch (e) {
-      if (s.card === pending) s.card = undefined;
-      console.error("[card] 실패:", e instanceof Error ? e.message : e);
-      throw new HttpError(502, "대본 카드를 만들지 못했어요. 잠시 후 다시 시도해 주세요");
-    }
-  });
 
   // 역할 바꾸기: 상대 자리에서 대화해 본다. 속마음이 공개된 뒤라 숨길 것이 없다.
   const swapView = (s: Session, w: SwapState): SwapView => ({

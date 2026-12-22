@@ -131,7 +131,6 @@ export function AdminDashboard() {
           {(
             [
               ["되감기", "rewinds"],
-              ["실전 대본 카드", "cards"],
               ["역할 바꾸기", "swaps"],
               ["음성 통화", "calls"],
             ] as const

@@ -1822,7 +1822,7 @@ html.snap {
   height: 100px;
 }
 
-/* ---------- 실전 대본 카드 · 말버릇 · 역할 바꾸기 · 음성 통화 ---------- */
+/* ---------- 말버릇 · 역할 바꾸기 · 음성 통화 ---------- */
 /* 접힌 칸 안의 넓은 버튼: 좌우 여백(18px씩)을 빼야 휴대폰에서 가로로 넘치지 않는다 */
 .fold > .wide {
   width: calc(100% - 36px);
@@ -1835,40 +1835,17 @@ html.snap {
 .card > p {
   margin: 0 0 12px;
 }
-.script-card .script-goal {
-  color: var(--sub);
-  font-weight: 600;
-}
-.script-part p {
-  margin: 0 0 6px;
-  overflow-wrap: anywhere;
-}
-.script-part .they {
-  margin-top: 10px;
-  color: var(--sub);
-}
-.script-card .hint {
-  margin: 16px 0 0;
-  background: var(--bg);
-}
-.script-actions,
 .call-actions {
   display: flex;
   gap: 8px;
 }
-.script-actions {
-  margin-top: 16px;
-}
-.script-actions button {
-  flex: 1;
-  padding: 0 12px;
-}
-.card > .script-note {
+/* 관리자 화면의 짧은 완료 알림 */
+.status-note {
   margin: 8px 0 0;
   color: var(--ok);
   font-weight: 600;
 }
-.script-note:empty {
+.status-note:empty {
   display: none;
 }
 .habits ol {

@@ -9,7 +9,6 @@ export const COUNTERS = [
   "starts", // 대화 시작
   "finishes", // 처음 시도를 끝까지 함 (되감은 시도는 세지 않는다)
   "rewinds",
-  "cards", // 실전 대본 카드
   "swaps", // 역할 바꾸기
   "calls", // 음성 통화
   "aiCalls",

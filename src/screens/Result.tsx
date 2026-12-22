@@ -6,7 +6,6 @@ import { eul, eun, ro } from "../../shared/josa";
 import { markCleared } from "../progress";
 import { saveReport } from "../collection";
 import { saveNote } from "../habits";
-import { ScriptCardPanel } from "./ScriptCardPanel";
 import type { CardChange } from "../../shared/collection";
 import { playEffect, playSting, stingFor } from "../music";
 import { saveToAccount } from "../account";
@@ -359,8 +358,6 @@ export function Result({
           ))}
         </section>
       )}
-
-      <ScriptCardPanel sessionId={session.sessionId} />
 
       <section className="card" aria-labelledby="swap-card-title">
         <h3 id="swap-card-title">
