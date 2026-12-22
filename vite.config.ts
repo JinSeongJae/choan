@@ -10,6 +10,8 @@ export default defineConfig({
   },
   test: {
     include: ["tests/**/*.test.ts"],
+    // 보안 규칙 테스트는 Firestore 에뮬레이터가 필요해서 npm run test:rules로 따로 돌린다
+    exclude: process.env.FIRESTORE_EMULATOR_HOST ? [] : ["tests/rules/**"],
     environment: "node",
   },
 });

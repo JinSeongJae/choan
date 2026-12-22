@@ -12,3 +12,6 @@ art/scenes-raw/
 backups/
 *service-account*.json
 *firebase-adminsdk*.json
+
+# Firebase 에뮬레이터 로그
+*-debug.log
