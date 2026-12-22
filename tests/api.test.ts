@@ -32,7 +32,7 @@ const app = (over: Partial<AppDeps> = {}) =>
 // ---------------------------------------------------------------- 숨은 조건 누설 검사
 
 const FORBIDDEN_KEYS = new Set([
-  "hidden", "override", "addTriggers", "addFears", "addGuardKeywords", "ceiling", "offerLevel", "unlocked", "patience", "userAnchor", "bonusesGranted",
+  "hidden", "override", "addTriggers", "addFears", "addGuardKeywords", "ceiling", "offerLevel", "unlocked", "patience", "userAnchor", "bonusesGranted", "pendingGain",
   "triggers", "fears", "redLines", "guardKeywords", "ladderPhrases", "fallbackLines",
   "directive", "judgment", "log", "events", "rules", "outcomeLadder", "initialPatience",
   "mustNotReveal", "actingNotes", "stance", "allowedOffer",

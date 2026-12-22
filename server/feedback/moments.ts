@@ -59,7 +59,8 @@ function kindsOf(log: TurnLog, scenario: Scenario, goalTarget: number, remaining
   )
     kinds.push("settled_early");
   if (j.tooAggressive) kinds.push("aggressive");
-  if (j.emotionalOnly) kinds.push("emotional_only");
+  // 감정형 대화에서는 마음을 말하는 것 자체가 잘못이 아니다
+  if (j.emotionalOnly && scenario.mode !== "emotional") kinds.push("emotional_only");
   if (j.tooIndirect) kinds.push("too_indirect");
   if (!j.honorificOk) kinds.push("honorific");
   return kinds;

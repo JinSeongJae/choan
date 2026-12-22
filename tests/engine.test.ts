@@ -230,3 +230,76 @@ describe("규칙 엔진 - 세부 규칙", () => {
     expect(r.directive.stance).toBe("firm");
   });
 });
+
+describe("규칙 엔진 - 감정형 대화 (명절)", () => {
+  const holiday = getScenario("holiday");
+  const hRules = resolveRules(holiday.rules, "jeong");
+  const hStart = () => initState(holiday, 3);
+
+  it("명절은 감정형이고, 한 턴에 한 단계까지만 오른다", () => {
+    expect(holiday.mode).toBe("emotional");
+    expect(hRules.maxGainPerTurn).toBe(1);
+    const [r] = runTurns(
+      hStart(),
+      [j({ triggersMet: ["acknowledge_feelings", "honest_reason", "concrete_alternative"] })],
+      holiday,
+      hRules,
+    );
+    expect(r!.state.offerLevel).toBe(1);
+    expect(r!.state.pendingGain).toBe(2);
+    expect(r!.state.ended).toBeNull();
+  });
+
+  it("쌓인 단계는 다음 턴부터 하나씩 오르고, 공격적인 턴에는 오르지 않는다", () => {
+    const results = runTurns(
+      hStart(),
+      [
+        j({ triggersMet: ["acknowledge_feelings", "honest_reason", "concrete_alternative"] }),
+        j({ tooAggressive: true }),
+        j(),
+        j(),
+      ],
+      holiday,
+      hRules,
+    );
+    expect(results.map((r) => r.state.offerLevel)).toEqual([1, 1, 2, 3]);
+    expect(results.at(-1)!.state.ended).toBe("agreed");
+  });
+
+  it("마음이 풀리는 중에 고맙다고 받아들여도 끝나지 않고, 다음 턴에 마저 풀린다", () => {
+    const results = runTurns(
+      hStart(),
+      [
+        j({ triggersMet: ["acknowledge_feelings", "honest_reason", "concrete_alternative"] }),
+        j({ acceptedOffer: true }),
+        j(),
+      ],
+      holiday,
+      hRules,
+    );
+    expect(results[1]!.events.accepted).toBe(false);
+    expect(results[1]!.state.ended).toBeNull();
+    expect(results.at(-1)!.state.offerLevel).toBe(3);
+    expect(results.at(-1)!.state.ended).toBe("agreed");
+  });
+
+  it("마음을 털어놓은 말도 양보 조건을 채우면 인정된다 (감정만 말했다고 막지 않는다)", () => {
+    const [r] = runTurns(hStart(), [j({ emotionalOnly: true, triggersMet: ["acknowledge_feelings"] })], holiday, hRules);
+    expect(r!.events.couldConcede).toBe(true);
+    expect(r!.state.offerLevel).toBe(1);
+    expect(r!.events.patienceDelta).toBe(-5); // 정 호소형 성격 벌점만 남는다
+  });
+
+  it("협상형(연봉)은 그대로: 한 턴에 여러 단계, 감정만 말하면 양보 없음", () => {
+    const [r] = runTurns(
+      start(),
+      [j({ triggersMet: ["performance_evidence", "market_rate"], evidence: true })],
+      salary,
+      rules,
+    );
+    expect(r!.state.offerLevel).toBe(2);
+    expect(r!.state.pendingGain).toBe(0);
+    const [e] = runTurns(start(), [j({ emotionalOnly: true, triggersMet: ["performance_evidence"] })], salary, rules);
+    expect(e!.state.offerLevel).toBe(0);
+  });
+});

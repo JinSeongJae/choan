@@ -22,6 +22,8 @@ export interface EngineState {
   userAnchor: number;
   /** 이미 받은 관계 보너스 문턱 (같은 문턱으로 두 번 양보하지 않게) */
   bonusesGranted: number[];
+  /** 한 턴 상한(maxGainPerTurn)에 막혀 아직 오르지 않은 단계 수. 다음 턴부터 하나씩 오른다 */
+  pendingGain: number;
   ended: null | EndReason;
 }
 
@@ -69,6 +71,8 @@ export interface TurnResult {
 /** 엔진이 알아야 할 시나리오 정보 (숨은 조건 포함, 서버 전용) */
 export interface EngineScenario {
   outcomeLadder: string[];
+  /** 대화 종류 (연기 지시의 말투만 바뀐다). 없으면 협상형 */
+  mode?: "negotiation" | "emotional";
   hidden: {
     ceiling: number;
     initialOffer: number;
@@ -93,6 +97,7 @@ export function initState(scenario: EngineScenario, goalTarget: number): EngineS
     relationship: clamp(scenario.hidden.initialRelationship, -3, 3),
     userAnchor: clamp(goalTarget, 0, top),
     bonusesGranted: [],
+    pendingGain: 0,
     ended: null,
   };
 }
@@ -144,8 +149,11 @@ export function step(
     }
   }
 
-  // 3) 양보 조건. 돌려 말하기(못 알아들은 척), 감정 호소만, 공격적 발언은 양보로 이어지지 않는다.
-  const couldConcede = !judgment.tooIndirect && !judgment.emotionalOnly && !judgment.tooAggressive;
+  // 3) 양보 조건. 돌려 말하기(못 알아들은 척), 감정 호소만(협상형), 공격적 발언은 양보로 이어지지 않는다.
+  const couldConcede =
+    !judgment.tooIndirect &&
+    !(judgment.emotionalOnly && rules.emotionalOnlyBlocksConcession) &&
+    !judgment.tooAggressive;
   const validIds = new Set(scenario.hidden.triggers.map((t) => t.id));
   const newTriggers = couldConcede
     ? [...new Set(judgment.triggersMet)]
@@ -166,15 +174,22 @@ export function step(
     }
   }
 
+  // 한 턴에 오를 수 있는 만큼만 오르고, 넘친 만큼은 쌓아 둔다 (양보할 수 있는 발언일 때만 풀린다)
   const before = s.offerLevel;
-  const capped = Math.min(s.offerLevel + gained + bonus, s.ceiling, s.userAnchor);
-  s.offerLevel = Math.max(s.offerLevel, capped);
+  if (couldConcede) {
+    const available = s.pendingGain + gained + bonus;
+    const thisTurn = Math.min(available, rules.maxGainPerTurn);
+    s.pendingGain = available - thisTurn;
+    const capped = Math.min(s.offerLevel + thisTurn, s.ceiling, s.userAnchor);
+    s.offerLevel = Math.max(s.offerLevel, capped);
+  }
   const offerDelta = s.offerLevel - before;
 
   // 5) 제안 수락: 지금 나온 조건으로 매듭짓는다 (요구를 현재 제안 수준으로 맞춤)
   // 같은 발언에서 더 높은 결과를 요구했다면 감사 인사가 섞여 있어도 받아들인 것이 아니다
   const askedMore = judgment.requestedLevel !== null && judgment.requestedLevel > s.offerLevel;
-  const accepted = judgment.acceptedOffer && !askedMore && s.offerLevel < s.userAnchor;
+  // 마음이 아직 풀리는 중(쌓인 단계가 남음)이면 고맙다는 말로 끝내지 않고 대화를 이어 간다
+  const accepted = judgment.acceptedOffer && !askedMore && s.offerLevel < s.userAnchor && s.pendingGain === 0;
   if (accepted) s.userAnchor = s.offerLevel;
 
   // 6) 종료 판정 (순서가 결과를 정하므로 고정)
@@ -225,7 +240,11 @@ function buildDirective(
   } else if (ev.offerDelta > 0) {
     stance = "conceding";
     emotion = "살짝 누그러짐";
-    notes.push(`이번에는 ${scenario.outcomeLadder[s.offerLevel]}까지 양보할 수 있다고 말한다.`);
+    notes.push(
+      scenario.mode === "emotional"
+        ? `마음이 조금 풀려 '${scenario.outcomeLadder[s.offerLevel]}' 쪽으로 기운다. 조건을 내걸며 협상하듯 말하지 말고, 서운함이 남은 채로 마지못해 받아들이는 말로 표현한다.`
+        : `이번에는 ${scenario.outcomeLadder[s.offerLevel]}까지 양보할 수 있다고 말한다.`,
+    );
   } else if (j.tooAggressive || s.patience < 30) {
     stance = "annoyed";
     emotion = "불쾌함";

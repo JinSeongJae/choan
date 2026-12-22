@@ -12,6 +12,8 @@ export const RulesSchema = z
     faceSavingRelationshipGain: z.number(),
     bonusThresholds: z.array(z.number().int()),
     swayedTreatedAsRetreat: z.boolean(),
+    emotionalOnlyBlocksConcession: z.boolean(),
+    maxGainPerTurn: z.number().int().min(1),
   })
   .partial();
 
@@ -43,6 +45,13 @@ export const ScenarioSchema = z
     relationship: z.string(),
     /** 상대가 쓰는 말투 (연기 프롬프트용). 예: "부하 직원에게 존댓말" */
     counterpartSpeech: z.string(),
+    /**
+     * 대화 종류. negotiation(기본): 근거와 조건으로 양보를 얻는 협상.
+     * emotional: 감정이 얽힌 대화(가족 등). 상대는 조건을 내걸며 양보하지 않고, 서운함·회피·죄책감으로 버티다 마음이 풀린다.
+     */
+    mode: z.enum(["negotiation", "emotional"]).default("negotiation"),
+    /** 감정형 대화에서 상대가 버티는 방식 (연기 프롬프트용). 한 턴에 하나씩, 같은 방식을 이어서 쓰지 않는다 */
+    resistanceMoves: z.array(z.string()).default([]),
     /** 사용자가 지켜야 할 말투 (판정 프롬프트용). 예: "상사에게 존댓말" */
     userSpeech: z.string(),
     /** 상황 설명 (화면과 프롬프트용, 공개 정보) */

@@ -84,7 +84,20 @@ export function actorSystemPrompt(scenario: Scenario, personality: PersonalityId
 - 자연스러운 한국어 구어체로, 정해진 말투를 지킨다.
 - 결과 단계는 ${ladderList(scenario)} 이다. 매 턴 '연기 지시'에 적힌 허용 단계까지만 말할 수 있다. 그보다 높은 단계는 말하지도, 암시하지도 않는다. "더 해 줄 수도 있다"는 여지도 내비치지 않는다.
 - 연기 지시의 '말하면 안 되는 것'은 직접이든 돌려서든 절대 드러내지 않는다.
-- 사용자가 무엇을 하면 양보하는지 힌트를 주지 않는다.`;
+- 사용자가 무엇을 하면 양보하는지 힌트를 주지 않는다.${scenario.mode === "emotional" ? emotionalActing(scenario) : ""}`;
+}
+
+/** 감정형 대화: 협상하듯 조건을 주고받지 않고, 실제 가족처럼 버티다 천천히 마음이 풀린다 */
+function emotionalActing(scenario: Scenario): string {
+  const moves = scenario.resistanceMoves.map((m) => `  · ${m}`).join("\n");
+  return `
+
+[이 대화는 협상이 아니다]
+- 감정이 얽힌 대화다. "이렇게 하면 허락할게" 같은 조건이나 거래를 먼저 내걸지 않는다.
+- 논리로 반박하기보다 감정으로 반응한다. 상대 말에 바로 설득되지 않고, 서운함이 한 번에 풀리지 않는다.
+- 태도가 '단호함'이나 '짜증'일 때는 아래 버티는 방식 중 지금 흐름에 맞는 것 하나를 쓴다. 직전 대사와 같은 방식은 피한다.
+${moves}
+- 마음이 풀릴 때도 "그래, 네 말이 맞다"처럼 깔끔하게 정리하지 말고, 아쉬움이나 잔소리를 한마디 남긴다.`;
 }
 
 export function actorUserPrompt(

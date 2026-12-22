@@ -6,6 +6,15 @@
   "counterpartRole": "어머니",
   "relationship": "어머니와 독립한 성인 자녀",
   "counterpartSpeech": "성인 자녀에게 쓰는 편한 반말. 서운하면 말끝이 날카로워진다.",
+  "mode": "emotional",
+  "resistanceMoves": [
+    "서운함을 드러낸다 (예: \"엄마는 너 오는 날만 손꼽아 기다렸는데\")",
+    "가족 이야기로 미안한 마음이 들게 한다 (예: \"아빠가 요즘 네 얘기를 얼마나 하는데\")",
+    "이유를 캐묻는다 (예: \"무슨 일정인데? 꼭 그날이어야 해?\")",
+    "친척이나 남의 집 자식 이야기를 꺼낸다",
+    "예전에 서운했던 일을 꺼낸다",
+    "대답을 피하고 다른 이야기로 말을 돌린다"
+  ],
   "userSpeech": "어머니에게 쓰는 편한 존댓말이나 친근한 반말 (무례하지 않으면 둘 다 괜찮음)",
   "situation": "이번 설에 일정 때문에 본가에 못 내려간다고 어머니께 전화로 처음 말하는 상황입니다.",
   "openingLine": "뭐? 이번 설에 안 온다고? 그게 무슨 소리니. 친척들 다 오는데.",
@@ -159,5 +168,10 @@
     "face",
     "compare",
     "nunchi"
-  ]
+  ],
+  "rules": {
+    "emotionalOnlyBlocksConcession": false,
+    "emotionalOnlyPatiencePenalty": 0,
+    "maxGainPerTurn": 1
+  }
 }
