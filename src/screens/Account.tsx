@@ -165,6 +165,10 @@ export function Account({ onDone, onAdmin }: { onDone: () => void; onAdmin: () =
         <a href="/privacy.html" target="_blank" rel="noopener">
           개인정보처리방침
         </a>
+        {" · "}
+        <a href="/terms.html" target="_blank" rel="noopener">
+          이용약관
+        </a>
       </p>
     </section>
   );

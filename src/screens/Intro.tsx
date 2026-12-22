@@ -58,6 +58,10 @@ function Terms({ member }: { member: boolean }) {
       <a href="/privacy.html" target="_blank" rel="noopener">
         개인정보처리방침 (변경됨)
       </a>
+      {" · "}
+      <a href="/terms.html" target="_blank" rel="noopener">
+        이용약관
+      </a>
     </p>
   );
 }

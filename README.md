@@ -181,5 +181,5 @@ docs/     기획 문서와 화면 캡처
 |---|---|---|
 | [PRD](docs/prd.md) | [기술 설계서](TECH_DESIGN.md) | [작업 일지](docs/worklog.md) |
 | [기획서](docs/plan.md) | [ERD](docs/erd.md) | [다음 작업 계획](docs/next-steps.md) |
-| [사용자 페르소나](docs/personas.md) | [DB 보안 규칙](firestore.rules) | [개인정보처리방침](https://tough-talk-rehearsal.onrender.com/privacy.html) |
+| [사용자 페르소나](docs/personas.md) | [DB 보안 규칙](firestore.rules) | [개인정보처리방침](https://tough-talk-rehearsal.onrender.com/privacy.html) · [이용약관](https://tough-talk-rehearsal.onrender.com/terms.html) |
 | [5 Whys](docs/5whys.md) | | [개발 기록](docs/dev-notes.md) |
