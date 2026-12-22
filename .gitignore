@@ -15,3 +15,5 @@ backups/
 
 # Firebase 에뮬레이터 로그
 *-debug.log
+art/refs/
+art/scenes-3d/

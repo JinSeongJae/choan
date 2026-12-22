@@ -1,5 +1,7 @@
 // 상대 장면 그림 만들기 (Gemini 이미지 생성). 한 번 만든 그림은 건너뛰므로 다시 돌려도 이어서 만든다.
-//   npx tsx scripts/gen-scenes.ts --out <폴더> [--only boss,mom]
+//   npx tsx scripts/gen-scenes.ts --out <폴더> [--only boss,mom] [--style 3d --ref <그림체 참고 그림>] [--base-only]
+//   --style 3d: 웹툰풍 대신 부드러운 3D 애니메이션풍. --ref: 그림체만 따라 할 참고 그림(사람·얼굴은 따라 하지 않음)
+//   --base-only: 기본 장면 1장만 (그림체 시안용)
 // 상대마다: 기본 장면 1장 → 표정 6장(기본 장면에서 표정만 바꿈) → 표정마다 말하는 입·눈 감은 그림 → 사람 없는 장면.
 // 결과는 PNG 원본. 앱에 넣을 때는 scripts/pack-scenes.ps1로 줄여서 public/scenes/에 넣는다.
 
@@ -19,10 +21,19 @@ const ONLY = arg("only").split(",").filter(Boolean);
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY! });
 const MODEL = "gemini-2.5-flash-image";
 
-const STYLE =
+const STYLE_3D =
+  "Stylized 3D animated film look: soft rounded features, slightly large expressive eyes, smooth skin shading, " +
+  "soft diffuse studio lighting, gentle warm colors, subtle knit and fabric texture, clean simple background details. " +
+  "Stylized but age must read clearly: keep wrinkles, smile lines and other age details sculpted into the face, so older people do not look young. " +
+  "Wide 16:9 scene. The person is centered, seen from the chest up, facing the viewer directly at eye level, " +
+  "head in the upper-middle of the frame. No text, no watermark, no speech bubbles.";
+const REF = arg("ref");
+const BASE_ONLY = process.argv.includes("--base-only");
+const WEBTOON =
   "Korean webtoon style illustration, clean confident line art, soft cel shading, warm natural colors, realistic proportions. " +
   "Wide 16:9 scene. The person is centered, seen from the chest up, facing the viewer directly at eye level, " +
   "head in the upper-middle of the frame. No text, no watermark, no speech bubbles.";
+const STYLE = arg("style") === "3d" ? STYLE_3D : WEBTOON;
 
 export const CHARACTERS: Record<string, string> = {
   boss:
@@ -30,7 +41,8 @@ export const CHARACTERS: Record<string, string> = {
     "He sits behind a desk in a realistic modern Korean office meeting room: glass partition, window with city buildings, documents on the desk, warm natural light. " +
     "Calm, slightly guarded neutral expression, mouth closed.",
   mom:
-    "A Korean mother in her early 60s: short permed graying hair, gentle round face with natural smile lines, beige knit cardigan over a floral blouse. " +
+    "A Korean mother in her early 60s who clearly looks her age: short permed graying hair, gentle round face with visible crow's feet, deep smile lines around the mouth, " +
+    "a few forehead wrinkles, slightly fuller cheeks and soft under-eye bags, beige knit cardigan over a floral blouse. " +
     "She sits at a low table in a warm, lived-in Korean apartment living room: sofa, family photos on the wall, TV cabinet, a plate of cut fruit on the table, afternoon light from a balcony window. " +
     "Calm neutral expression, slightly reserved, mouth closed.",
   neighbor:
@@ -77,7 +89,7 @@ function generic(): Record<string, string> {
 
 /** 기본 장면(neutral)에서 바꿀 표정. 앱의 Mood 이름과 같다 */
 const EXPRESSIONS: Record<string, string> = {
-  warming: "softening — a small warm smile, relaxed eyebrows.",
+  warming: "softening — a clear warm smile with the corners of the mouth turned up, relaxed lowered eyebrows (not raised or worried), gentle eyes.",
   yielding: "uneasy and conceding — troubled raised eyebrows, an awkward small smile, a bead of sweat on the temple.",
   annoyed: "irritated — furrowed eyebrows, narrowed eyes, a tight frown.",
   agreed: "genuinely pleased — a warm open smile showing teeth, smiling eyes.",
@@ -121,7 +133,11 @@ async function makeCharacter(id: string, desc: string): Promise<void> {
   fs.mkdirSync(dir, { recursive: true });
   console.log(`== ${id} 시작`);
   const base = path.join(dir, "neutral.png");
-  await gen([{ text: `${STYLE} ${desc}` }], base);
+  const refNote =
+    "Use the attached image ONLY as a reference for the art style: rendering, shading, lighting, color palette and level of stylization. " +
+    "Do NOT copy that person, their face, facial expression, hair, clothes, pose or background. Draw the new person and scene described below.";
+  await gen(REF ? [img(REF), { text: `${refNote} ${STYLE} ${desc}` }] : [{ text: `${STYLE} ${desc}` }], base);
+  if (BASE_ONLY) return;
 
   for (const [expr, how] of Object.entries(EXPRESSIONS)) {
     await gen([img(base), { text: `Change ONLY the facial expression to: ${how} ${KEEP}` }], path.join(dir, `${expr}.png`));
