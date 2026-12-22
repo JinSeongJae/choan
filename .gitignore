@@ -7,3 +7,8 @@ dist/
 
 # 장면 그림 원본 (PNG, 큼). 앱에는 public/scenes의 줄인 그림만 넣는다
 art/scenes-raw/
+
+# DB 백업과 서비스 계정 키 (개인정보·비밀키라 절대 올리지 않는다)
+backups/
+*service-account*.json
+*firebase-adminsdk*.json
