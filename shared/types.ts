@@ -158,6 +158,40 @@ export interface AttemptSummary {
   goalMet: boolean;
   relationship: number;
   turns: number;
+  /** 채점표 총점 (0~100) */
+  score: number;
+}
+
+/** 채점표의 한 항목. 같은 대화 기록이면 언제나 같은 점수 (규칙 엔진 기록으로만 계산) */
+export interface ScoreItem {
+  key: "outcome" | "moves" | "relationship" | "composure" | "focus";
+  label: string;
+  points: number;
+  max: number;
+  detail: string;
+}
+
+/** 턴마다 무슨 일이 있었는지 (채점표의 턴 줄) */
+export interface TurnMark {
+  turn: number;
+  mark: "moved" | "warmed" | "flat" | "pushed";
+  label: string;
+}
+
+/** 총점에서 빼는 감점 (예: 되감기) */
+export interface ScorePenalty {
+  label: string;
+  /** 음수 */
+  points: number;
+  detail: string;
+}
+
+export interface Scorecard {
+  /** 항목 합계에서 감점을 뺀 점수 (0~100) */
+  total: number;
+  items: ScoreItem[];
+  penalties: ScorePenalty[];
+  turns: TurnMark[];
 }
 
 export interface RewindRequest {
@@ -204,6 +238,8 @@ export interface FeedbackReport {
     fears: string[];
   };
   moments: Moment[];
+  /** 채점표 */
+  score: Scorecard;
   /** 지금까지의 시도 (마지막이 이번 시도) */
   attempts: AttemptSummary[];
   summary: string;

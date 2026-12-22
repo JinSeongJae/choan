@@ -1,6 +1,6 @@
 import { Counterpart } from "../vn/Counterpart";
 import { useEffect, useRef, useState } from "react";
-import type { AttemptSummary, FeedbackReport, Moment, SessionView } from "../../shared/types";
+import type { AttemptSummary, FeedbackReport, Moment, Scorecard, SessionView } from "../../shared/types";
 import { api } from "../api";
 import { eul, eun, ro } from "../../shared/josa";
 import { markCleared } from "../progress";
@@ -9,6 +9,7 @@ import { saveNote } from "../habits";
 import type { CardChange } from "../../shared/collection";
 import { playEffect, playSting, stingFor } from "../music";
 import { saveToAccount } from "../account";
+import { recordScore, type ScoreRecord } from "../scores";
 
 const TONE_ICON: Record<FeedbackReport["headlineTone"], string> = {
   win_keep: "🌟",
@@ -23,19 +24,84 @@ const TONE_ICON: Record<FeedbackReport["headlineTone"], string> = {
 
 /** 이미 기록한 시도. 역할 바꾸기를 하고 돌아와도 다시 기록하지 않게 화면 밖에 둔다 */
 const recorded = new Set<string>();
+/** 시도마다, 이번 점수를 남기기 전의 기록 (돌아와도 같은 비교를 보여 주려고) */
+const prevScores = new Map<string, ScoreRecord | null>();
 
 const signed = (n: number) => (n > 0 ? `+${n}` : `${n}`);
 
-function RelationshipScale({ start, end }: { start: number; end: number }) {
-  const cells = [-3, -2, -1, 0, 1, 2, 3];
+const MARK_ICON = { moved: "▲", warmed: "♥", flat: "·", pushed: "▼" } as const;
+
+/** 채점표: 총점, 항목별 점수, 턴마다 무슨 일이 있었는지, 지난번과 비교 */
+function ScoreCard({ score, prev, attempts }: { score: Scorecard; prev: ScoreRecord | null; attempts: AttemptSummary[] }) {
+  // 비교 대상: 이번 대화에서 되감기 전 시도가 있으면 그것, 없으면 지난번 기록
+  const before = attempts.length > 1 ? attempts.at(-2)!.score : (prev?.last ?? null);
+  const beforeLabel = attempts.length > 1 ? "지난 시도" : "지난번";
+  const delta = before === null ? null : score.total - before;
+  const best = Math.max(score.total, prev?.best ?? 0);
   return (
-    <div className="scale" aria-hidden="true">
-      {cells.map((c) => (
-        <span key={c} className={`cell${c === end ? " now" : ""}${c === start ? " start" : ""}`}>
-          {c === end ? "●" : c === start ? "○" : ""}
-        </span>
-      ))}
-    </div>
+    <section className="card scorecard" aria-labelledby="scorecard-title">
+      <div className="score-total">
+        <h3 id="scorecard-title">채점표</h3>
+        <p className="total">
+          <strong>{score.total}</strong>
+          <span>/100</span>
+        </p>
+        {delta !== null && (
+          <p className={`score-delta ${delta > 0 ? "up" : delta < 0 ? "down" : ""}`}>
+            {beforeLabel} {before}점 → {delta > 0 ? `+${delta}` : delta === 0 ? "그대로" : delta}
+          </p>
+        )}
+        {delta === null && <p className="score-delta">첫 기록이에요</p>}
+        {prev && best > score.total && <p className="score-best">최고 {best}점</p>}
+      </div>
+      <ul className="score-items">
+        {score.items.map((i) => (
+          <li key={i.key}>
+            <div className="score-row">
+              <span>{i.label}</span>
+              <span className="pts">
+                {i.points}
+                <small>/{i.max}</small>
+              </span>
+            </div>
+            <div className="bar" aria-hidden="true">
+              <span style={{ width: `${(100 * i.points) / i.max}%` }} />
+            </div>
+            <small>{i.detail}</small>
+          </li>
+        ))}
+        {score.penalties.map((p) => (
+          <li key={p.label} className="penalty">
+            <div className="score-row">
+              <span>{p.label} 감점</span>
+              <span className="pts">{p.points}</span>
+            </div>
+            <small>{p.detail}</small>
+          </li>
+        ))}
+      </ul>
+      {score.turns.length > 0 && (
+        <>
+          <h4>턴마다</h4>
+          <ol className="turn-marks">
+            {score.turns.map((t) => (
+              <li key={t.turn} className={t.mark} title={t.label}>
+                <span className="t-icon" aria-hidden="true">
+                  {MARK_ICON[t.mark]}
+                </span>
+                <span className="t-no">{t.turn}</span>
+                <span className="sr-only">
+                  {t.turn}턴: {t.label}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="turn-legend" aria-hidden="true">
+            ▲ 상대가 움직임 · ♥ 마음이 풀림 · · 변화 없음 · ▼ 밀림
+          </p>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -166,6 +232,8 @@ export function Result({
   const [retrying, setRetrying] = useState<number | null>(null);
   const [retryError, setRetryError] = useState<string | null>(null);
   const [newlyOpened, setNewlyOpened] = useState(false);
+  const attemptKey = `${session.sessionId}-${session.attempt}`;
+  const [prevScore, setPrevScore] = useState<ScoreRecord | null>(() => prevScores.get(attemptKey) ?? null);
   const [cardChange, setCardChange] = useState<CardChange | null>(null);
   /** 이번 결과로 새로 열린 기본 상황 이름 */
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -199,6 +267,9 @@ export function Result({
     const key = `${session.sessionId}-${session.attempt}`;
     if (!report || recorded.has(key)) return;
     recorded.add(key);
+    const prev = recordScore(session.scenario.id, session.goalIndex, report.score.total);
+    prevScores.set(key, prev);
+    setPrevScore(prev);
     saveNote(session, report);
     const opened = report.stage?.cleared ? markCleared(session.scenario.id, report.stage.stage) : false;
     setNewlyOpened(opened);
@@ -253,25 +324,7 @@ export function Result({
         )}
       </header>
 
-      <div className="scores">
-        <div className="score">
-          <h3>결과</h3>
-          <p className="big">{outcome.agreedLabel ?? "합의 없음"}</p>
-          <p className={outcome.goalMet ? "ok" : "no"}>
-            {outcome.goalMet ? "✔ 목표 달성" : "✗ 목표 미달"} <small>({outcome.goalLabel})</small>
-          </p>
-        </div>
-        <div className="score">
-          <h3>관계</h3>
-          <p className="big">
-            {signed(rel.start)} → {signed(rel.end)}
-          </p>
-          <RelationshipScale start={rel.start} end={rel.end} />
-          <small>
-            {rel.end > rel.start ? "더 가까워졌어요" : rel.end === rel.start ? "그대로예요" : "멀어졌어요"} · ○ 시작 ● 끝
-          </small>
-        </div>
-      </div>
+      <ScoreCard score={report.score} prev={prevScore} attempts={report.attempts} />
 
       {report.stage && <StageCard stage={report.stage} newlyOpened={newlyOpened} onNext={onNextStage} />}
 

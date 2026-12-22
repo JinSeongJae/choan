@@ -1,7 +1,9 @@
 // 받침에 맞는 조사 붙이기. 한글이 아닌 끝 글자(%, 숫자 등)는 받침 없음으로 본다 (예: 5% → "퍼센트").
 
 function jongseong(word: string): number {
-  const code = (word.trim().at(-1) ?? "").charCodeAt(0) - 0xac00;
+  // 끝의 괄호 설명은 빼고 본다 (예: "조건부 허락(다음 명절 방문 약속)" → "허락")
+  const bare = word.trim().replace(/\s*\([^()]*\)$/, "");
+  const code = (bare.at(-1) ?? "").charCodeAt(0) - 0xac00;
   if (Number.isNaN(code) || code < 0 || code > 11171) return 0;
   return code % 28;
 }

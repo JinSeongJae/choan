@@ -952,25 +952,6 @@ h2[tabindex="-1"]:focus {
   color: var(--muted);
   font-weight: 400;
 }
-.scale {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 3px;
-  margin: 6px 0;
-}
-.scale .cell {
-  height: 20px;
-  display: grid;
-  place-items: center;
-  border-radius: 5px;
-  background: var(--bg);
-  font-size: 0.75rem;
-  color: var(--brand-dark);
-}
-.scale .cell.now {
-  background: var(--brand);
-  color: #fff;
-}
 .compare ol {
   list-style: none;
   margin: 0;
@@ -2057,4 +2038,125 @@ html.snap {
 :root[data-theme="dark"] .header-link[aria-label="내 계정"] span,
 :root[data-theme="dark"] .habits h3 span[aria-hidden] {
   filter: brightness(2.2);
+}
+
+/* ---------- 채점표 ---------- */
+.scorecard {
+  display: grid;
+  gap: 16px;
+}
+.score-total {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.score-total h3 {
+  margin: 0;
+  flex-basis: 100%;
+  font-size: 0.9rem;
+  color: var(--sub);
+}
+.score-total .total {
+  margin: 0;
+}
+.score-total .total strong {
+  font-size: 2.6rem;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.score-total .total span {
+  color: var(--sub);
+  font-weight: 700;
+}
+.score-delta,
+.score-best {
+  margin: 0;
+  color: var(--sub);
+  font-weight: 700;
+  font-size: 0.92rem;
+}
+.score-delta.up {
+  color: var(--ok);
+}
+.score-delta.down {
+  color: var(--no);
+}
+.score-items {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.score-row {
+  display: flex;
+  justify-content: space-between;
+  font-weight: 700;
+}
+.score-row .pts small {
+  color: var(--sub);
+  font-weight: 600;
+}
+.score-items .bar {
+  height: 8px;
+  margin: 6px 0 4px;
+  border-radius: 99px;
+  background: var(--soft-2);
+  overflow: hidden;
+}
+.score-items .bar span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--brand);
+}
+.score-items small {
+  color: var(--sub);
+}
+.scorecard h4 {
+  margin: 0;
+}
+.turn-marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.turn-marks li {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 48px;
+  border-radius: 10px;
+  background: var(--soft-2);
+  font-weight: 700;
+}
+.turn-marks .t-icon {
+  font-size: 1rem;
+  line-height: 1;
+}
+.turn-marks .t-no {
+  font-size: 0.72rem;
+  color: var(--sub);
+}
+.turn-marks .moved {
+  background: var(--brand-soft);
+  color: var(--brand);
+}
+.turn-marks .warmed {
+  color: var(--ok);
+}
+.turn-marks .pushed {
+  color: var(--no);
+}
+.turn-legend {
+  margin: -8px 0 0;
+  font-size: 0.8rem;
+  color: var(--sub);
+}
+.score-items .penalty .score-row {
+  color: var(--no);
 }

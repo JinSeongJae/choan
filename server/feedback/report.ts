@@ -8,6 +8,7 @@ import { generateJson } from "../llm/provider";
 import { transcript } from "../llm/prompts";
 import type { Session } from "../session/store";
 import { nextGoalIndex } from "../scenarios/stage";
+import { scoreSession } from "./score";
 import { findMoments, headlineOf, KIND_LABEL, QUADRANT_TEXT, quadrantOf, type FoundMoment } from "./moments";
 
 const END_TEXT = {
@@ -125,6 +126,7 @@ export function summarizeAttempt(s: Session): AttemptSummary {
     goalMet: agreed && st.offerLevel >= sc.goalOptions[s.goalIndex]!.target,
     relationship: st.relationship,
     turns: st.turn,
+    score: scoreSession(s).total,
   };
 }
 
@@ -224,6 +226,7 @@ export async function buildReport(s: Session, coach: Coach = llmCoach): Promise<
       fears: [...sc.hidden.fears],
     },
     moments,
+    score: scoreSession(s),
     attempts,
     summary,
     coachFallback,

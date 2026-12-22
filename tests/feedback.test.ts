@@ -148,7 +148,7 @@ describe("밀린 순간 찾기 (코드, 결정적)", () => {
   it("되감은 시도 제목: 지난 시도와 비교한다", () => {
     const at = (attempt: number, outcomeLevel: number | null, relationship: number) => ({
       attempt, fromTurn: attempt > 1 ? 1 : null, outcomeLabel: outcomeLevel === null ? "합의 없음" : `${outcomeLevel}%`,
-      outcomeLevel, agreed: outcomeLevel !== null, goalMet: false, relationship, turns: 3,
+      outcomeLevel, agreed: outcomeLevel !== null, goalMet: false, relationship, turns: 3, score: 0,
     });
     const h = (prev: ReturnType<typeof at>, cur: ReturnType<typeof at>) =>
       headlineOf({ quadrant: "lose_keep", agreed: true, goalMet: false, offerLevel: 0, initialOffer: 0, outcomeLabel: "", attempts: [prev, cur] });
@@ -257,5 +257,13 @@ describe("API: 피드백은 대화가 끝난 뒤에만", () => {
     const r2 = (await request(a).get(`/api/sessions/${v.sessionId}/feedback`).expect(200)).body;
     expect(r2).toEqual(r1);
     expect(calls).toBe(1);
+  });
+});
+
+describe("조사: 끝의 괄호 설명은 빼고 받침을 본다", () => {
+  it("조건부 허락(다음 명절 방문 약속) → 을", async () => {
+    const { eul } = await import("../shared/josa");
+    expect(eul("조건부 허락(다음 명절 방문 약속)")).toBe("조건부 허락(다음 명절 방문 약속)을");
+    expect(eul("5%")).toBe("5%를");
   });
 });

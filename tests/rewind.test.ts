@@ -46,8 +46,12 @@ describe("되감기와 비교 - 발표 데모 끝까지", () => {
     expect(f1.reveal.ceilingLabel).toBe("5%");
     expect(f1.moments.map((m) => [m.turn, m.kind])).toEqual([[1, "retreat"]]);
     expect(f1.attempts).toEqual([
-      { attempt: 1, fromTurn: null, outcomeLabel: "0%", outcomeLevel: 0, agreed: true, goalMet: false, relationship: 0, turns: 1 },
+      { attempt: 1, fromTurn: null, outcomeLabel: "0%", outcomeLevel: 0, agreed: true, goalMet: false, relationship: 0, turns: 1, score: 18 },
     ]);
+    // 채점표: 결과 0 + 조건 0 + 관계 8(0) + 밀리지 않기 10(밀린 순간 1번) + 유효한 턴 0(1턴 중 0)
+    expect(f1.score.items.map((i) => i.points)).toEqual([0, 0, 8, 10, 0]);
+    expect(f1.score.penalties).toEqual([]);
+    expect(f1.score.turns).toEqual([{ turn: 1, mark: "pushed", label: f1.moments[0]!.kindLabel }]);
     expect(f1.headline).toBe("관계는 지켰지만, 원하는 것은 얻지 못했어요.");
 
     // 밀린 순간 클릭 → 1턴 직전으로 되감기
@@ -70,6 +74,11 @@ describe("되감기와 비교 - 발표 데모 끝까지", () => {
       `${x.outcomeLabel} · 관계 ${x.relationship > 0 ? "+" : ""}${x.relationship}`;
     expect(f2.attempts.map(fmt)).toEqual(["0% · 관계 0", "4% · 관계 +2"]);
     expect(f2.attempts[1]).toMatchObject({ attempt: 2, fromTurn: 1 });
+    expect(f2.attempts[1]!.score).toBeGreaterThan(f2.attempts[0]!.score);
+    expect(f2.score.total).toBe(f2.attempts[1]!.score);
+    // 되감은 시도는 만점을 받을 수 없다
+    expect(f2.score.penalties).toEqual([expect.objectContaining({ label: "되감기", points: -10 })]);
+    expect(f2.score.total).toBeLessThanOrEqual(90);
     expect(f2.headline).toBe("다시 해 보니 0%에서 4%까지 올렸어요. 관계도 더 좋아졌어요.");
     expect(f2.headlineTone).toBe("better");
     expect(f2.reveal.triggers.every((t) => t.met)).toBe(true);

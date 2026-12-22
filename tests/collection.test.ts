@@ -21,7 +21,8 @@ function report(over: Partial<FeedbackReport> & { stageNo?: number | null; clear
       fears: ["퇴사 걱정"],
     },
     moments: [],
-    attempts: [{ attempt: 1, fromTurn: null, outcomeLabel: "3%", outcomeLevel: 3, agreed: true, goalMet: false, relationship: 1, turns: 4 }],
+    score: { total: 50, items: [], penalties: [], turns: [] },
+    attempts: [{ attempt: 1, fromTurn: null, outcomeLabel: "3%", outcomeLevel: 3, agreed: true, goalMet: false, relationship: 1, turns: 4, score: 50 }],
     summary: "",
     coachFallback: false,
     ...rest,
@@ -61,7 +62,7 @@ describe("속마음 도감", () => {
         ],
         fears: ["퇴사 걱정", "내년에도 올려 달라 할까 봐"],
       },
-      attempts: [{ attempt: 1, fromTurn: null, outcomeLabel: "7%", outcomeLevel: 7, agreed: true, goalMet: true, relationship: 3, turns: 6 }],
+      attempts: [{ attempt: 1, fromTurn: null, outcomeLabel: "7%", outcomeLevel: 7, agreed: true, goalMet: true, relationship: 3, turns: 6, score: 90 }],
     });
     const res = addReport(c, "salary", "rulebook", r2, 2);
     c = res.collection;
@@ -86,7 +87,7 @@ describe("속마음 도감", () => {
   it("합의 없이 끝나면 최고 결과는 비어 있고, 원래 도감은 바뀌지 않는다", () => {
     const empty: Collection = {};
     const r = report({
-      attempts: [{ attempt: 1, fromTurn: null, outcomeLabel: "합의 없음", outcomeLevel: null, agreed: false, goalMet: false, relationship: -1, turns: 10 }],
+      attempts: [{ attempt: 1, fromTurn: null, outcomeLabel: "합의 없음", outcomeLevel: null, agreed: false, goalMet: false, relationship: -1, turns: 10, score: 10 }],
     });
     const { collection } = addReport(empty, "noise", "rank", r);
     expect(collection[cardKey("noise", "rank")]!.bestLabel).toBeNull();

@@ -14,6 +14,7 @@ import { isEmpty, isNewerRecords, mergeRecords, parseRecords, RECORDS_VERSION, t
 import { loadProgress, storeProgress } from "./progress";
 import { clearNotes } from "./habits";
 import { loadCollection, storeCollection } from "./collection";
+import { clearScores } from "./scores";
 
 export type AccountStatus = "off" | "loading" | "signedOut" | "signedIn";
 
@@ -88,6 +89,7 @@ function storeLocal(r: Records) {
 function clearLocal() {
   storeLocal({ progress: {}, collection: {} });
   clearNotes();
+  clearScores();
   set({ recordsVersion: state.recordsVersion + 1 });
 }
 
