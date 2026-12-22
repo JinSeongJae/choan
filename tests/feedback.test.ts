@@ -4,6 +4,7 @@ import request from "supertest";
 import { createApp, type AppDeps } from "../server/app";
 import { neutralJudgment, type Judgment } from "../server/engine/judgment";
 import { findMoments, headlineOf, quadrantOf } from "../server/feedback/moments";
+import { scoreSession, SCORE_MAX } from "../server/feedback/score";
 import { eul, eun, ro } from "../shared/josa";
 import { buildReport, coachPrompts, type Coach } from "../server/feedback/report";
 import { initState, step } from "../server/engine/engine";
@@ -265,5 +266,43 @@ describe("조사: 끝의 괄호 설명은 빼고 받침을 본다", () => {
     const { eul } = await import("../shared/josa");
     expect(eul("조건부 허락(다음 명절 방문 약속)")).toBe("조건부 허락(다음 명절 방문 약속)을");
     expect(eul("5%")).toBe("5%를");
+  });
+});
+
+describe("채점표: 결과·관계·명확성·자신감 (코드, 결정적)", () => {
+  const pts = (s: Session) => Object.fromEntries(scoreSession(s).items.map((i) => [i.key, i.points]));
+
+  it("항목은 4개이고 배점 합은 100이다", () => {
+    const card = scoreSession(sessionFrom([["그럼 어쩔 수 없죠", { retreated: true }]]));
+    expect(card.items.map((i) => i.label)).toEqual(["결과", "관계", "명확성", "자신감"]);
+    expect(Object.values(SCORE_MAX).reduce((a, b) => a + b, 0)).toBe(100);
+  });
+
+  it("감정만 말하면 명확성에서, 스스로 물러서면 자신감에서 깎인다", () => {
+    const s = sessionFrom([
+      ["올해는 어렵다니 아쉽네요", { emotionalOnly: true }],
+      ["그럼 어쩔 수 없죠", { retreated: true }],
+    ]);
+    const p = pts(s);
+    expect(p.clarity).toBe(0); // 통한 턴 0, 감정만 -5 → 0 아래로는 안 내려감
+    expect(p.confidence).toBe(SCORE_MAX.confidence - 10);
+    expect(scoreSession(s).items.find((i) => i.key === "confidence")!.detail).toContain("스스로 물러섬 1번");
+  });
+
+  it("날카로운 말과 어긋난 말투는 관계에서 한 번에 4점씩 더 깎는다 (자신감은 그대로)", () => {
+    const calm = pts(sessionFrom([["작년 성과를 정리해 왔습니다", { evidence: true }]]));
+    const sharp = sessionFrom([["작년 성과를 정리해 왔습니다", { evidence: true, tooAggressive: true }]]);
+    const p = pts(sharp);
+    const warmth = Math.round(((sharp.state.relationship + 3) / 6) * SCORE_MAX.relationship);
+    expect(p.relationship).toBe(Math.max(0, warmth - 4));
+    expect(p.confidence).toBe(calm.confidence);
+  });
+
+  it("같은 기록이면 언제나 같은 점수다", () => {
+    const turns: [string, Partial<Judgment>][] = [
+      ["작년 매출이 20% 늘었습니다", { evidence: true }],
+      ["다른 회사 제안도 받았습니다", { evidence: true, alternativeProposed: true }],
+    ];
+    expect(scoreSession(sessionFrom(turns))).toEqual(scoreSession(sessionFrom(turns)));
   });
 });

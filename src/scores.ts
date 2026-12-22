@@ -1,6 +1,8 @@
 // 채점표 기록 (브라우저에만 저장). 상황·목표마다 지난번 점수와 최고 점수만 남긴다. 대화 내용은 저장하지 않는다.
 
-const KEY = "ttr.scores.v1";
+// v2: 채점 항목을 결과·관계·명확성·자신감으로 바꾸며 점수 체계가 달라져, 예전(v1) 기록과는 비교하지 않는다
+const KEY = "ttr.scores.v2";
+const OLD_KEYS = ["ttr.scores.v1"];
 
 export interface ScoreRecord {
   last: number;
@@ -10,6 +12,7 @@ type Scores = Record<string, ScoreRecord>;
 
 function load(): Scores {
   try {
+    for (const k of OLD_KEYS) localStorage.removeItem(k);
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as unknown;
     return raw && typeof raw === "object" ? (raw as Scores) : {};
   } catch {
@@ -23,6 +26,7 @@ const keyOf = (scenarioId: string, goalIndex: number) => `${scenarioId}:${goalIn
 export function clearScores() {
   try {
     localStorage.removeItem(KEY);
+    for (const k of OLD_KEYS) localStorage.removeItem(k);
   } catch {
     // 저장소를 못 쓰면 지울 것도 없다
   }

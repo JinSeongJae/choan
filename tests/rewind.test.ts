@@ -46,10 +46,16 @@ describe("되감기와 비교 - 발표 데모 끝까지", () => {
     expect(f1.reveal.ceilingLabel).toBe("5%");
     expect(f1.moments.map((m) => [m.turn, m.kind])).toEqual([[1, "retreat"]]);
     expect(f1.attempts).toEqual([
-      { attempt: 1, fromTurn: null, outcomeLabel: "0%", outcomeLevel: 0, agreed: true, goalMet: false, relationship: 0, turns: 1, score: 18 },
+      { attempt: 1, fromTurn: null, outcomeLabel: "0%", outcomeLevel: 0, agreed: true, goalMet: false, relationship: 0, turns: 1, score: 20 },
     ]);
     // 채점표: 결과 0 + 조건 0 + 관계 8(0) + 밀리지 않기 10(밀린 순간 1번) + 유효한 턴 0(1턴 중 0)
-    expect(f1.score.items.map((i) => i.points)).toEqual([0, 0, 8, 10, 0]);
+    // 결과 0 · 관계 10 (온도 0) · 명확성 0 (숨은 조건 0, 통한 턴 0) · 자신감 10 (스스로 물러섬 -10)
+    expect(f1.score.items.map((i) => [i.label, i.points])).toEqual([
+      ["결과", 0],
+      ["관계", 10],
+      ["명확성", 0],
+      ["자신감", 10],
+    ]);
     expect(f1.score.penalties).toEqual([]);
     expect(f1.score.turns).toEqual([{ turn: 1, mark: "pushed", label: f1.moments[0]!.kindLabel }]);
     expect(f1.headline).toBe("관계는 지켰지만, 원하는 것은 얻지 못했어요.");

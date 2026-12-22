@@ -167,7 +167,7 @@ export interface AttemptSummary {
 
 /** 채점표의 한 항목. 같은 대화 기록이면 언제나 같은 점수 (규칙 엔진 기록으로만 계산) */
 export interface ScoreItem {
-  key: "outcome" | "moves" | "relationship" | "composure" | "focus";
+  key: "outcome" | "relationship" | "clarity" | "confidence";
   label: string;
   points: number;
   max: number;
