@@ -76,6 +76,9 @@ export function hasBlink(base: SceneExpression | "empty"): boolean {
   return base !== "empty" && !NO_BLINK.has(base);
 }
 
+/** 그림을 새로 만들면 올린다. 브라우저가 1시간 저장해 둔 예전 그림과 새 그림이 섞여 보이지 않게 한다 */
+const SCENE_VERSION = "3d";
+
 export function sceneUrl(id: string, frame: string): string {
-  return `/scenes/${id}/${frame}.jpg`;
+  return `/scenes/${id}/${frame}.jpg?v=${SCENE_VERSION}`;
 }
