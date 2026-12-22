@@ -12,6 +12,7 @@ import type {
   SwapView,
   TurnResponse,
 } from "../shared/types";
+import { SESSION_KEY_HEADER } from "../shared/types";
 
 export class ApiError extends Error {
   constructor(
@@ -41,6 +42,16 @@ async function call<T>(path: string, init?: RequestInit): Promise<T> {
 
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
 
+// 대화를 시작할 때 받은 열쇠. 메모리에만 두고(새로고침하면 사라짐), 그 대화의 요청에만 붙인다.
+const sessionKeys = new Map<string, string>();
+/** 이 대화의 요청에 붙일 헤더 (음성 요청처럼 call을 거치지 않는 곳에서도 쓴다) */
+export const sessionHeaders = (id: string): Record<string, string> => {
+  const key = sessionKeys.get(id);
+  return key ? { [SESSION_KEY_HEADER]: key } : {};
+};
+const inSession = <T>(id: string, path: string, init?: RequestInit) =>
+  call<T>(`/sessions/${id}${path}`, { ...init, headers: { ...sessionHeaders(id), ...init?.headers } });
+
 export const api = {
   admin: {
     overview: (token: string) => call<AdminOverview>("/admin/overview", { headers: bearer(token) }),
@@ -55,17 +66,23 @@ export const api = {
   scenarios: () => call<PublicScenario[]>("/scenarios"),
   customScenario: (req: CustomScenarioRequest) =>
     call<CustomScenarioResponse>("/custom-scenarios", { method: "POST", body: JSON.stringify(req) }),
-  start: (req: StartSessionRequest) =>
-    call<SessionView>("/sessions", { method: "POST", body: JSON.stringify(req) }),
-  session: (id: string) => call<SessionView>(`/sessions/${id}`),
+  start: async (req: StartSessionRequest) => {
+    const { sessionKey, ...view } = await call<SessionView & { sessionKey: string }>("/sessions", {
+      method: "POST",
+      body: JSON.stringify(req),
+    });
+    sessionKeys.set(view.sessionId, sessionKey);
+    return view as SessionView;
+  },
+  session: (id: string) => inSession<SessionView>(id, ""),
   rewind: (id: string, turn: number) =>
-    call<SessionView>(`/sessions/${id}/rewind`, { method: "POST", body: JSON.stringify({ turn }) }),
-  feedback: (id: string) => call<FeedbackReport>(`/sessions/${id}/feedback`),
-  callStarted: (id: string) => call<{ ok: true }>(`/sessions/${id}/call`, { method: "POST" }),
-  swapStart: (id: string) => call<SwapView>(`/sessions/${id}/swap`, { method: "POST" }),
+    inSession<SessionView>(id, "/rewind", { method: "POST", body: JSON.stringify({ turn }) }),
+  feedback: (id: string) => inSession<FeedbackReport>(id, "/feedback"),
+  callStarted: (id: string) => inSession<{ ok: true }>(id, "/call", { method: "POST" }),
+  swapStart: (id: string) => inSession<SwapView>(id, "/swap", { method: "POST" }),
   swapTurn: (id: string, text: string) =>
-    call<SwapView>(`/sessions/${id}/swap/turns`, { method: "POST", body: JSON.stringify({ text }) }),
-  swapReflection: (id: string) => call<SwapReflection>(`/sessions/${id}/swap/reflection`, { method: "POST" }),
+    inSession<SwapView>(id, "/swap/turns", { method: "POST", body: JSON.stringify({ text }) }),
+  swapReflection: (id: string) => inSession<SwapReflection>(id, "/swap/reflection", { method: "POST" }),
   turn: (id: string, text: string) =>
-    call<TurnResponse>(`/sessions/${id}/turns`, { method: "POST", body: JSON.stringify({ text }) }),
+    inSession<TurnResponse>(id, "/turns", { method: "POST", body: JSON.stringify({ text }) }),
 };

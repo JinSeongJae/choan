@@ -80,6 +80,9 @@ export interface StartSessionRequest {
   goalIndex: number;
 }
 
+/** 대화 API에 붙이는 열쇠 헤더. 대화를 시작할 때 받은 sessionKey를 넣는다 */
+export const SESSION_KEY_HEADER = "X-Session-Key";
+
 export interface SessionView {
   sessionId: string;
   /** 몇 번째 시도인지 (되감을 때마다 1씩 늘어남) */

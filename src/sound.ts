@@ -2,6 +2,7 @@
 // 설정은 브라우저에만 저장한다. 브라우저는 사용자가 한 번 누르기 전에는 소리를 못 내므로, 재생이 막히면 조용히 넘어간다.
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { sessionHeaders } from "./api";
 
 export interface SoundPrefs {
   /** 상대 대사를 목소리로 읽기 */
@@ -84,7 +85,7 @@ export function useVoice(sessionId: string, enabled: boolean) {
       let url = cache.current.get(index);
       if (!url) {
         try {
-          const res = await fetch(`/api/sessions/${sessionId}/speech/${index}`);
+          const res = await fetch(`/api/sessions/${sessionId}/speech/${index}`, { headers: sessionHeaders(sessionId) });
           if (!res.ok) return wanted.current === index ? "failed" : "stopped"; // 목소리를 못 만들어도 글자로 계속 대화할 수 있다
           url = URL.createObjectURL(await res.blob());
           cache.current.set(index, url);

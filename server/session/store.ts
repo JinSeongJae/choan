@@ -1,7 +1,7 @@
 // 세션 저장소 (서버 메모리만. 로그인·영구 저장 없음).
 // 숨은 조건과 엔진 상태는 여기에만 있고, 브라우저로는 views.ts가 고른 공개 정보만 나간다.
 
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import type { AttemptSummary, ChatLine, FeedbackReport } from "../../shared/types";
 import type { SafetyCategory } from "../../shared/safety";
 import type { PersonalityId } from "../../shared/personalities";
@@ -29,6 +29,8 @@ export interface TurnLog {
 
 export interface Session {
   id: string;
+  /** 대화를 시작한 브라우저만 아는 열쇠. id만 알아서는 대화를 보거나 이어 갈 수 없다 */
+  key: string;
   scenario: Scenario;
   personality: PersonalityId;
   goalIndex: number;
@@ -68,13 +70,14 @@ export class SessionStore {
   create(
     data: Omit<
       Session,
-      "id" | "busy" | "createdAt" | "log" | "attempt" | "rewoundFrom" | "pastAttempts" | "safetyStop" | "usage" | "speech"
+      "id" | "key" | "busy" | "createdAt" | "log" | "attempt" | "rewoundFrom" | "pastAttempts" | "safetyStop" | "usage" | "speech"
     >,
   ): Session {
     this.sweep();
     const s: Session = {
       ...data,
       id: randomUUID(),
+      key: randomBytes(32).toString("base64url"),
       busy: false,
       createdAt: Date.now(),
       log: [],
@@ -91,6 +94,15 @@ export class SessionStore {
 
   get(id: string): Session | undefined {
     return this.sessions.get(id);
+  }
+
+  /** id와 열쇠가 모두 맞을 때만 세션을 돌려준다. 열쇠가 틀려도 "없음"과 똑같이 답한다 */
+  open(id: string, key: string | undefined): Session | undefined {
+    const s = this.sessions.get(id);
+    if (!s || !key) return undefined;
+    const a = Buffer.from(key);
+    const b = Buffer.from(s.key);
+    return a.length === b.length && timingSafeEqual(a, b) ? s : undefined;
   }
 
   private sweep() {

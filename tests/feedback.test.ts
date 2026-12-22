@@ -33,7 +33,7 @@ function sessionFrom(turns: [string, Partial<Judgment>][], goalIndex = 0): Sessi
     state = r.state;
   }
   return {
-    id: "t", scenario: salary, personality: "rulebook", goalIndex, rules, state, history, log,
+    id: "t", key: "k", scenario: salary, personality: "rulebook", goalIndex, rules, state, history, log,
     busy: false, createdAt: 0, attempt: 1, rewoundFrom: null, pastAttempts: [], safetyStop: null, usage: emptyUsage(), speech: new Map(),
   };
 }

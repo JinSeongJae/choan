@@ -4,6 +4,7 @@ import { createApp, type AppDeps } from "../server/app";
 import { neutralJudgment, type Judgment } from "../server/engine/judgment";
 import { loadScenarios } from "../server/scenarios/loader";
 import type { SessionView, TurnResponse } from "../shared/types";
+import { SESSION_KEY_HEADER } from "../shared/types";
 
 // 가짜 LLM: 발언에 들어간 낱말로 판정을 정한다
 function fakeJudge(map: Record<string, Partial<Judgment>>): AppDeps["judge"] {
@@ -241,5 +242,54 @@ describe("사용량 제한 (배포용)", async () => {
     const r = await request(app).post("/api/custom-scenarios").send(body).expect(429);
     expect(r.body.error).toContain("너무 많아요");
     expect(gen).toBe(2); // 첫 요청의 생성 2번(재시도 포함)만, 막힌 요청은 0번
+  });
+});
+
+describe("API: 대화 열쇠 (번호만 알아서는 남의 대화를 못 연다)", () => {
+  const K = SESSION_KEY_HEADER;
+
+  async function begin(a: ReturnType<typeof app>) {
+    const res = await request(a)
+      .post("/api/sessions")
+      .send({ scenarioId: "salary", personality: "rulebook", goalIndex: 0 })
+      .expect(201);
+    return res.body as SessionView & { sessionKey: string };
+  }
+
+  it("시작할 때만 열쇠를 주고, 조회 응답에는 열쇠가 없다", async () => {
+    const a = app();
+    const { sessionId, sessionKey } = await begin(a);
+    expect(sessionKey).toMatch(/^[\w-]{43}$/);
+    const v = await request(a).get(`/api/sessions/${sessionId}`).set(K, sessionKey).expect(200);
+    expect(v.body).not.toHaveProperty("sessionKey");
+    expect(JSON.stringify(v.body)).not.toContain(sessionKey);
+  });
+
+  it("열쇠가 없거나 틀리면 '없는 대화'와 똑같이 404로 답한다", async () => {
+    const a = app();
+    const { sessionId, sessionKey } = await begin(a);
+    const other = await begin(a);
+    const missing = await request(a).get("/api/sessions/no-such-id").set(K, sessionKey).expect(404);
+    for (const key of ["", "wrong", other.sessionKey, sessionKey.slice(0, -1)]) {
+      const r = await request(a).get(`/api/sessions/${sessionId}`).set(K, key).expect(404);
+      expect(r.body).toEqual(missing.body);
+    }
+  });
+
+  it("열쇠 없이는 말하기·되감기·결과·역할 바꾸기·통화·음성 모두 막히고, 대화가 바뀌지 않는다", async () => {
+    const a = app({ synthesize: async () => Buffer.from("mp3") });
+    const { sessionId, sessionKey } = await begin(a);
+    const base = `/api/sessions/${sessionId}`;
+    await request(a).post(`${base}/turns`).set(K, "").send({ text: "매출이 늘었습니다" }).expect(404);
+    await request(a).post(`${base}/rewind`).set(K, "").send({ turn: 1 }).expect(404);
+    await request(a).get(`${base}/feedback`).set(K, "").expect(404);
+    await request(a).post(`${base}/swap`).set(K, "").expect(404);
+    await request(a).post(`${base}/swap/turns`).set(K, "").send({ text: "네" }).expect(404);
+    await request(a).post(`${base}/swap/reflection`).set(K, "").expect(404);
+    await request(a).post(`${base}/call`).set(K, "").expect(404);
+    await request(a).get(`${base}/speech/0`).set(K, "").expect(404);
+    const v = await request(a).get(base).set(K, sessionKey).expect(200);
+    expect((v.body as SessionView).turn).toBe(0);
+    await request(a).get(`${base}/speech/0`).set(K, sessionKey).expect(200);
   });
 });

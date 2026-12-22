@@ -10,6 +10,7 @@ import type {
   SwapView,
   TurnResponse,
 } from "../shared/types";
+import { SESSION_KEY_HEADER } from "../shared/types";
 import { adminFromEnv, purgeGuests, type AdminDeps } from "./admin/firebase";
 import { FLUSH_MS, Stats } from "./admin/stats";
 import { accountRouter, adminRouter } from "./admin/routes";
@@ -117,6 +118,8 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     admin: partial.admin !== undefined ? partial.admin : adminFromEnv(),
   };
   const view = (s: Session) => sessionView(s, deps.synthesize !== null);
+  /** 주소의 대화 번호와 X-Session-Key 열쇠가 모두 맞는 대화. 번호만 알아서는 남의 대화를 열 수 없다 */
+  const sessionOf = (req: Request) => deps.store.open(String(req.params.id), req.get(SESSION_KEY_HEADER));
   const stats = new Stats(deps.admin ? deps.admin.backend.addCounts : null);
   if (deps.admin) {
     onUsage((t) => {
@@ -248,17 +251,18 @@ export function createApp(partial: Partial<AppDeps> = {}) {
       history: [{ speaker: "counterpart", text: staged.openingLine }],
     });
     stats.start(scenario.id);
-    res.status(201).json(view(session));
+    // 열쇠는 대화를 시작한 브라우저에 이때 한 번만 준다
+    res.status(201).json({ ...view(session), sessionKey: session.key });
   });
 
   app.get("/api/sessions/:id", (req, res) => {
-    const s = deps.store.get(req.params.id);
+    const s = sessionOf(req);
     if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
     res.json(view(s));
   });
 
   app.post("/api/sessions/:id/turns", limit("turn"), async (req, res) => {
-    const s = deps.store.get(req.params.id);
+    const s = sessionOf(req);
     if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
     if (s.safetyStop) throw new HttpError(409, "안전 안내로 연습이 멈춘 대화입니다");
     if (s.state.ended) throw new HttpError(409, "이미 끝난 대화입니다");
@@ -348,7 +352,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
 
   // 숨은 조건 공개는 여기서만, 대화가 끝난 뒤에만 한다
   app.get("/api/sessions/:id/feedback", limit("feedback"), async (req, res) => {
-    const s = deps.store.get(req.params.id);
+    const s = sessionOf(req);
     if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
     if (s.safetyStop) throw new HttpError(409, "안전 안내로 연습이 멈춘 대화입니다");
     if (!s.state.ended) throw new HttpError(409, "대화가 끝난 뒤에 결과를 볼 수 있습니다");
@@ -372,7 +376,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
   });
 
   app.post("/api/sessions/:id/rewind", limit("rewind"), (req, res) => {
-    const s = deps.store.get(req.params.id);
+    const s = sessionOf(req);
     if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
     if (s.busy) throw new HttpError(409, "처리 중입니다. 잠시 후 다시 시도해 주세요");
     if (s.safetyStop) throw new HttpError(409, "안전 안내로 연습이 멈춘 대화입니다");
@@ -389,8 +393,8 @@ export function createApp(partial: Partial<AppDeps> = {}) {
   });
 
   /** 결과를 볼 수 있는(끝났고, 안전 안내로 멈추지 않은) 대화만 */
-  function finished(id: string): Session {
-    const s = deps.store.get(id);
+  function finished(req: Request): Session {
+    const s = sessionOf(req);
     if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
     if (s.safetyStop) throw new HttpError(409, "안전 안내로 연습이 멈춘 대화입니다");
     if (!s.state.ended) throw new HttpError(409, "대화가 끝난 뒤에 쓸 수 있습니다");
@@ -414,7 +418,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
   }
 
   app.post("/api/sessions/:id/swap", limit("turn"), async (req, res) => {
-    const s = finished(req.params.id as string);
+    const s = finished(req);
     if (s.busy) throw new HttpError(409, "처리 중입니다. 잠시 후 다시 시도해 주세요");
     s.busy = true;
     try {
@@ -438,7 +442,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
   });
 
   app.post("/api/sessions/:id/swap/turns", limit("turn"), async (req, res) => {
-    const s = finished(req.params.id as string);
+    const s = finished(req);
     const w = swapOf(s);
     if (w.ended) throw new HttpError(409, "이미 끝난 대화입니다");
     if (w.busy) throw new HttpError(409, "앞의 말에 대한 대답을 기다리는 중입니다");
@@ -473,7 +477,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
 
   // 돌아보기: 한 번이라도 대답했으면 중간에 끝내고 볼 수 있다
   app.post("/api/sessions/:id/swap/reflection", limit("feedback"), async (req, res) => {
-    const s = finished(req.params.id as string);
+    const s = finished(req);
     const w = swapOf(s);
     if (w.busy) throw new HttpError(409, "앞의 말에 대한 대답을 기다리는 중입니다");
     if (w.turn === 0) throw new HttpError(409, "한 번 이상 대답한 뒤에 볼 수 있어요");
@@ -490,7 +494,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
 
   // 음성 통화는 브라우저에서만 일어나므로, 켰다는 사실만 알려 준다 (대화마다 한 번만 센다)
   app.post("/api/sessions/:id/call", limit("rewind"), (req, res) => {
-    const s = deps.store.get(req.params.id as string);
+    const s = sessionOf(req);
     if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
     if (!s.callCounted) stats.add("calls");
     s.callCounted = true;
@@ -500,7 +504,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
   // 상대 대사를 음성으로. 이 대화에 실제로 나온 상대 대사(번호로 지정)만 읽는다: 아무 문장이나 읽히는 데 키가 쓰이지 않게.
   app.get("/api/sessions/:id/speech/:index", limit("speech"), async (req, res) => {
     if (!deps.synthesize) throw new HttpError(404, "음성 기능이 꺼져 있습니다");
-    const s = deps.store.get(req.params.id);
+    const s = sessionOf(req);
     if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
     const index = Number(req.params.index);
     const line = Number.isInteger(index) ? s.history[index] : undefined;
