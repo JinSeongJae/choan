@@ -84,7 +84,19 @@ export function actorSystemPrompt(scenario: Scenario, personality: PersonalityId
 - 자연스러운 한국어 구어체로, 정해진 말투를 지킨다.
 - 결과 단계는 ${ladderList(scenario)} 이다. 매 턴 '연기 지시'에 적힌 허용 단계까지만 말할 수 있다. 그보다 높은 단계는 말하지도, 암시하지도 않는다. "더 해 줄 수도 있다"는 여지도 내비치지 않는다.
 - 연기 지시의 '말하면 안 되는 것'은 직접이든 돌려서든 절대 드러내지 않는다.
-- 사용자가 무엇을 하면 양보하는지 힌트를 주지 않는다.${scenario.mode === "emotional" ? emotionalActing(scenario) : ""}`;
+- 사용자가 무엇을 하면 양보하는지 힌트를 주지 않는다.${scenario.mode === "emotional" ? emotionalActing(scenario) : ""}${clueActing(scenario)}`;
+}
+
+/** 핵심 속마음의 단서: 정답은 말하지 않되, 알아챌 수 있는 말은 가끔 흘린다 */
+function clueActing(scenario: Scenario): string {
+  if (scenario.hidden.clues.length === 0) return "";
+  return `
+
+[단서]
+- 첫 대답에서는 쓰지 않는다. 그 뒤 버티는 중에 두세 턴에 한 번쯤, 아래 말 중 하나를 지나가듯 짧게 섞는다. 이 말들은 해도 된다.
+- 단서는 사실만 말한다. 그 사람이 서운해하거나 낙심할 거라는 걱정, 그래서 내가 마음이 쓰인다는 말은 덧붙이지 않는다.
+${scenario.hidden.clues.map((c) => `  · ${c}`).join("\n")}
+- 사용자가 무엇이 걱정인지, 왜 그렇게 서운한지 진심으로 물으면 단서를 조금 더 분명하게 말한다. 그래도 속마음을 정리해서 털어놓거나 어떻게 하면 마음이 풀리는지는 말하지 않는다. 단서 속 그 사람에게 무엇을 해 주라고(전화해라, 시간을 보내라 등) 시키지도 않는다.`;
 }
 
 /** 감정형 대화: 협상하듯 조건을 주고받지 않고, 실제 가족처럼 버티다 천천히 마음이 풀린다 */

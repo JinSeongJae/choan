@@ -235,16 +235,13 @@ describe("규칙 엔진 - 감정형 대화 (명절)", () => {
   const holiday = getScenario("holiday");
   const hRules = resolveRules(holiday.rules, "jeong");
   const hStart = () => initState(holiday, 3);
+  const common = ["acknowledge_feelings", "honest_reason", "concrete_alternative"];
+  const KEY = "father_first_holiday";
 
   it("명절은 감정형이고, 한 턴에 한 단계까지만 오른다", () => {
     expect(holiday.mode).toBe("emotional");
     expect(hRules.maxGainPerTurn).toBe(1);
-    const [r] = runTurns(
-      hStart(),
-      [j({ triggersMet: ["acknowledge_feelings", "honest_reason", "concrete_alternative"] })],
-      holiday,
-      hRules,
-    );
+    const [r] = runTurns(hStart(), [j({ triggersMet: [...common, KEY] })], holiday, hRules);
     expect(r!.state.offerLevel).toBe(1);
     expect(r!.state.pendingGain).toBe(2);
     expect(r!.state.ended).toBeNull();
@@ -253,12 +250,7 @@ describe("규칙 엔진 - 감정형 대화 (명절)", () => {
   it("쌓인 단계는 다음 턴부터 하나씩 오르고, 공격적인 턴에는 오르지 않는다", () => {
     const results = runTurns(
       hStart(),
-      [
-        j({ triggersMet: ["acknowledge_feelings", "honest_reason", "concrete_alternative"] }),
-        j({ tooAggressive: true }),
-        j(),
-        j(),
-      ],
+      [j({ triggersMet: [...common, KEY] }), j({ tooAggressive: true }), j(), j()],
       holiday,
       hRules,
     );
@@ -266,14 +258,26 @@ describe("규칙 엔진 - 감정형 대화 (명절)", () => {
     expect(results.at(-1)!.state.ended).toBe("agreed");
   });
 
+  it("핵심 조건(아빠 걱정) 없이 상식적인 조건만 채우면 조건부 허락에서 멈춘다", () => {
+    const results = runTurns(hStart(), [j({ triggersMet: common }), j(), j(), j()], holiday, hRules);
+    expect(results.map((r) => r.state.offerLevel)).toEqual([1, 2, 2, 2]);
+    expect(results.at(-1)!.state.pendingGain).toBe(1); // 핵심 조건을 채우면 풀릴 몫
+    // 멈춘 뒤 고맙다고 받아들이면 조건부 허락으로 끝난다 (지금은 더 오를 수 없으니)
+    const [done] = runTurns(results.at(-1)!.state, [j({ acceptedOffer: true })], holiday, hRules);
+    expect(done!.state.ended).toBe("agreed");
+    expect(done!.state.offerLevel).toBe(2);
+  });
+
+  it("핵심 조건을 나중에 채우면 마지막 단계가 열린다", () => {
+    const results = runTurns(hStart(), [j({ triggersMet: common }), j(), j({ triggersMet: [KEY] })], holiday, hRules);
+    expect(results.map((r) => r.state.offerLevel)).toEqual([1, 2, 3]);
+    expect(results.at(-1)!.state.ended).toBe("agreed");
+  });
+
   it("마음이 풀리는 중에 고맙다고 받아들여도 끝나지 않고, 다음 턴에 마저 풀린다", () => {
     const results = runTurns(
       hStart(),
-      [
-        j({ triggersMet: ["acknowledge_feelings", "honest_reason", "concrete_alternative"] }),
-        j({ acceptedOffer: true }),
-        j(),
-      ],
+      [j({ triggersMet: [...common, KEY] }), j({ acceptedOffer: true }), j()],
       holiday,
       hRules,
     );

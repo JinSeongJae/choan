@@ -76,7 +76,7 @@ export interface EngineScenario {
   hidden: {
     ceiling: number;
     initialOffer: number;
-    triggers: { id: string; description: string }[];
+    triggers: { id: string; description: string; key?: boolean }[];
     fears: string[];
     redLines: string[];
     initialPatience: number;
@@ -161,7 +161,9 @@ export function step(
         .sort()
     : [];
   s.unlocked.push(...newTriggers);
-  const gained = newTriggers.length;
+  // 핵심 조건은 단계를 올리지 않고, 마지막 단계로 가는 길만 연다 (아래 cap)
+  const keyIds = new Set(scenario.hidden.triggers.filter((t) => t.key).map((t) => t.id));
+  const gained = newTriggers.filter((id) => !keyIds.has(id)).length;
 
   // 4) 관계 보너스: 관계 온도가 문턱에 처음 닿으면 양보 1단계 추가 (문턱마다 1회)
   let bonus = 0;
@@ -174,22 +176,29 @@ export function step(
     }
   }
 
-  // 한 턴에 오를 수 있는 만큼만 오르고, 넘친 만큼은 쌓아 둔다 (양보할 수 있는 발언일 때만 풀린다)
+  // 오를 수 있는 끝: 상한과 사용자의 요구. 핵심 조건을 못 채웠으면 지금은 상한 바로 아래까지만
+  const fullCap = Math.min(s.ceiling, s.userAnchor);
+  const keyMissing = [...keyIds].some((id) => !s.unlocked.includes(id));
+  const cap = keyMissing ? Math.min(fullCap, s.ceiling - 1) : fullCap;
+
+  // 한 턴에 오를 수 있는 만큼만 오르고, 남은 만큼은 쌓아 둔다 (양보할 수 있는 발언일 때만 풀린다).
+  // 핵심 조건에 막힌 만큼도 쌓아 두었다가 핵심 조건을 채우면 풀린다. 상한·요구를 넘는 만큼은 버린다
   const before = s.offerLevel;
   if (couldConcede) {
     const available = s.pendingGain + gained + bonus;
     const thisTurn = Math.min(available, rules.maxGainPerTurn);
-    s.pendingGain = available - thisTurn;
-    const capped = Math.min(s.offerLevel + thisTurn, s.ceiling, s.userAnchor);
-    s.offerLevel = Math.max(s.offerLevel, capped);
+    s.offerLevel = Math.max(s.offerLevel, Math.min(s.offerLevel + thisTurn, cap));
+    const rose = s.offerLevel - before;
+    s.pendingGain = Math.max(0, Math.min(available - rose, fullCap - s.offerLevel));
   }
   const offerDelta = s.offerLevel - before;
 
   // 5) 제안 수락: 지금 나온 조건으로 매듭짓는다 (요구를 현재 제안 수준으로 맞춤)
   // 같은 발언에서 더 높은 결과를 요구했다면 감사 인사가 섞여 있어도 받아들인 것이 아니다
   const askedMore = judgment.requestedLevel !== null && judgment.requestedLevel > s.offerLevel;
-  // 마음이 아직 풀리는 중(쌓인 단계가 남음)이면 고맙다는 말로 끝내지 않고 대화를 이어 간다
-  const accepted = judgment.acceptedOffer && !askedMore && s.offerLevel < s.userAnchor && s.pendingGain === 0;
+  // 마음이 아직 풀리는 중(쌓인 단계가 남았고 지금 더 오를 수 있음)이면 고맙다는 말로 끝내지 않고 대화를 이어 간다
+  const stillRising = s.pendingGain > 0 && s.offerLevel < cap;
+  const accepted = judgment.acceptedOffer && !askedMore && s.offerLevel < s.userAnchor && !stillRising;
   if (accepted) s.userAnchor = s.offerLevel;
 
   // 6) 종료 판정 (순서가 결과를 정하므로 고정)

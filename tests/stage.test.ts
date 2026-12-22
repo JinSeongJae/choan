@@ -170,7 +170,8 @@ describe("도전 단계: 명절·층간소음", () => {
       expect(sc.goalOptions.filter((g) => g.stage === undefined)).toHaveLength(1);
       const staged = [1, 2, 3].map((n) => scenarioForGoal(sc, gOf(n)).hidden);
       expect(staged.map((h) => h.ceiling)).toEqual([3, 4, 5]);
-      expect(staged.map((h) => h.triggers.length)).toEqual([3, 4, 5]);
+      // 단계를 올리는 조건 수 = 상한 (핵심 조건은 단계를 올리지 않고 마지막 단계로 가는 길만 연다)
+      expect(staged.map((h) => h.triggers.filter((t) => !t.key).length)).toEqual([3, 4, 5]);
       expect(staged[1]!.initialPatience).toBeLessThan(staged[0]!.initialPatience);
       expect(stageProblems(sc)).toEqual([]);
       // 연습 모드와 1단계는 원래 그대로

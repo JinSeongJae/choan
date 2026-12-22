@@ -17,7 +17,15 @@ export const RulesSchema = z
   })
   .partial();
 
-const TriggerSchema = z.object({ id: z.string().regex(/^[a-z_]+$/), description: z.string() });
+const TriggerSchema = z.object({
+  id: z.string().regex(/^[a-z_]+$/),
+  description: z.string(),
+  /**
+   * 핵심 조건: 이 조건을 채우기 전에는 상한(ceiling) 바로 아래 단계에서 멈춘다.
+   * 상식만으로는 닿지 않는, 물어보거나 알아채야 하는 속마음에 쓴다.
+   */
+  key: z.boolean().optional(),
+});
 
 /** 도전 단계에서 바뀌는 숨은 설정. 목표만 올리면 깰 수 없으므로 상대도 같이 바꾼다. */
 export const StageOverrideSchema = z.object({
@@ -85,6 +93,11 @@ export const ScenarioSchema = z
       initialRelationship: z.number().int().min(-3).max(3),
       /** 대사에 나오면 숨은 조건이 드러난 것으로 보는 낱말 (출력 가드용) */
       guardKeywords: z.array(z.string()).default([]),
+      /**
+       * 핵심 조건을 알아챌 수 있게 상대가 가끔 흘리는 말 (속마음을 직접 말하지는 않는다).
+       * 사용자가 무엇이 걱정인지 진심으로 물으면 조금 더 분명하게 말한다.
+       */
+      clues: z.array(z.string()).default([]),
       /** 결과 단계별로, 그 단계를 허락했다고 볼 표현 (수치가 아닌 결과 단계용 출력 가드) */
       ladderPhrases: z.record(z.string(), z.array(z.string())).default({}),
     }),
@@ -133,6 +146,9 @@ export const ScenarioSchema = z
     const stages = s.goalOptions.flatMap((g) => (g.stage === undefined ? [] : [g.stage])).sort((a, b) => a - b);
     if (stages.some((n, i) => n !== i + 1)) {
       ctx.addIssue({ code: "custom", message: "도전 단계 번호는 1부터 차례대로, 겹치지 않아야 합니다", path: ["goalOptions"] });
+    }
+    if (s.hidden.triggers.some((t) => t.key) && s.hidden.ceiling < 1) {
+      ctx.addIssue({ code: "custom", message: "핵심 조건(key)이 있으면 ceiling은 1 이상이어야 합니다", path: ["hidden", "ceiling"] });
     }
     const ids = s.hidden.triggers.map((t) => t.id);
     if (new Set(ids).size !== ids.length) {
