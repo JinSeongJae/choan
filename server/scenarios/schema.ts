@@ -41,11 +41,6 @@ export const ScenarioSchema = z
     userRole: z.string(),
     counterpartRole: z.string(),
     relationship: z.string(),
-    /**
-     * 잠긴 기본 상황: 상황의 1단계를 이 개수만큼 깨야 열린다 (1이면 아무 상황이나 하나 깨면 열림).
-     * 없으면 처음부터 열려 있다. 잠금은 브라우저 기록으로 판단한다 (도전 단계 잠금과 같음).
-     */
-    unlockOrder: z.number().int().min(1).optional(),
     /** 상대가 쓰는 말투 (연기 프롬프트용). 예: "부하 직원에게 존댓말" */
     counterpartSpeech: z.string(),
     /** 사용자가 지켜야 할 말투 (판정 프롬프트용). 예: "상사에게 존댓말" */

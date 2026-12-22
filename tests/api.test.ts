@@ -80,16 +80,9 @@ describe("API: 보안 원칙 - 대화 중 숨은 조건은 브라우저로 나�
   it("상황 목록", async () => {
     const res = await request(app()).get("/api/scenarios").expect(200);
     expect(res.body).toHaveLength(7);
-    // 처음부터 열린 기본 3개, 그다음 잠긴 상황이 여는 순서대로
-    expect(res.body.map((s: { id: string; unlockAfter: number | null }) => [s.id, s.unlockAfter])).toEqual([
-      ["salary", null],
-      ["holiday", null],
-      ["noise", null],
-      ["resign", 1],
-      ["loan", 2],
-      ["jeonse", 3],
-      ["wedding", 4],
-    ]);
+    // 모든 상황이 처음부터 열려 있고, 정해진 순서로 나온다
+    expect(res.body.map((s: { id: string }) => s.id)).toEqual(["salary", "holiday", "noise", "resign", "loan", "jeonse", "wedding"]);
+    expect(res.body.every((s: object) => !("unlockAfter" in s))).toBe(true);
     expectNoLeak(res.body);
   });
 

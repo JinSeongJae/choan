@@ -4,7 +4,7 @@ import { cardKey, type CollectionCard } from "../../shared/collection";
 import { wa } from "../../shared/josa";
 import { api } from "../api";
 import { loadCollection } from "../collection";
-import { clearedStage, isScenarioLocked } from "../progress";
+import { clearedStage } from "../progress";
 import { Habits } from "./Habits";
 import { useAccount } from "../account";
 
@@ -80,7 +80,6 @@ export function Collection({ onPractice }: { onPractice: () => void }) {
       <Habits />
 
       {preset.map((s) => {
-        const locked = isScenarioLocked(s);
         const stage = clearedStage(s.id);
         const maxStage = Math.max(0, ...s.goals.map((g) => g.stage ?? 0));
         return (
@@ -94,12 +93,6 @@ export function Collection({ onPractice }: { onPractice: () => void }) {
                 </small>
               )}
             </h3>
-            {locked ? (
-              <p className="fine">
-                <span aria-hidden="true">🔒 </span>1단계를 깬 상황이 {s.unlockAfter}개가 되면 열리는 상황이에요. 카드{" "}
-                {s.personalities.length}장이 기다리고 있어요.
-              </p>
-            ) : (
             <ul className="cards">
               {s.personalities.map((p) => (
                 <li key={p.id}>
@@ -107,7 +100,6 @@ export function Collection({ onPractice }: { onPractice: () => void }) {
                 </li>
               ))}
             </ul>
-            )}
           </section>
         );
       })}

@@ -5,7 +5,6 @@
   "userRole": "직원",
   "counterpartRole": "팀장",
   "relationship": "상사-부하 3년",
-  "unlockOrder": 1,
   "counterpartSpeech": "3년 함께 일한 부하 직원에게 쓰는 존댓말(~요체). 당황하면 말이 빨라지고 붙잡으려 한다.",
   "userSpeech": "팀장에게 쓰는 존댓말",
   "situation": "이직할 회사가 정해져서, 한 달 뒤에 퇴사하겠다고 팀장에게 처음 말하는 자리입니다. 팀은 큰 프로젝트를 진행 중입니다.",

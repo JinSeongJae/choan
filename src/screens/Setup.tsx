@@ -1,9 +1,9 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { PublicScenario, SessionView } from "../../shared/types";
 import { api } from "../api";
 import { CustomForm } from "./CustomForm";
 import { eul, eun } from "../../shared/josa";
-import { clearedScenarioCount, isLocked, isScenarioLocked } from "../progress";
+import { isLocked } from "../progress";
 
 /** 단계: 상황 → (내 상황 직접 넣기) → 상대 성격 → 목표 */
 type Step = "scenario" | "custom" | "personality" | "goal";
@@ -90,32 +90,16 @@ export function Setup({ onStarted }: { onStarted: (s: SessionView) => void }) {
           <span aria-hidden="true">🔒 </span>실제 이름, 연락처 같은 개인정보는 입력하지 마세요.
         </p>
         <div className="options" role="radiogroup" aria-labelledby="setup-title">
-          {scenarios.map((s, i) => {
-            // 잠긴 상황은 여는 조건만 보여 준다
-            const locked = isScenarioLocked(s);
-            const firstExtra = s.unlockAfter !== null && (i === 0 || scenarios[i - 1]!.unlockAfter === null);
-            return (
-              <Fragment key={s.id}>
-                {firstExtra && (
-                  <p className="options-heading">
-                    <span aria-hidden="true">🔓 </span>깰수록 열리는 상황
-                  </p>
-                )}
-                <Option
-                  name="scenario"
-                  checked={scenario?.id === s.id}
-                  onChange={() => choose(s)}
-                  title={s.title}
-                  sub={
-                    locked
-                      ? `1단계를 깬 상황이 ${s.unlockAfter}개가 되면 열려요 (지금 ${clearedScenarioCount()}개)`
-                      : `${s.category} · 나: ${s.userRole} / 상대: ${s.counterpartRole}`
-                  }
-                  locked={locked}
-                />
-              </Fragment>
-            );
-          })}
+          {scenarios.map((s) => (
+            <Option
+              key={s.id}
+              name="scenario"
+              checked={scenario?.id === s.id}
+              onChange={() => choose(s)}
+              title={s.title}
+              sub={`${s.category} · 나: ${s.userRole} / 상대: ${s.counterpartRole}`}
+            />
+          ))}
           <button type="button" className="option option-link" onClick={() => setStep("custom")}>
             <span className="option-text">
               <strong>

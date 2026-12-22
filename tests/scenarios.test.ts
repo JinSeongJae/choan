@@ -8,15 +8,8 @@ import { resolveRules } from "../server/engine/rules";
 describe("시나리오 데이터", () => {
   const all = loadScenarios();
 
-  it("기본 3개 + 깰수록 열리는 4개가 스키마를 통과한다", () => {
+  it("기본 상황 7개가 스키마를 통과한다", () => {
     expect([...all.keys()].sort()).toEqual(["holiday", "jeonse", "loan", "noise", "resign", "salary", "wedding"]);
-    const locked = [...all.values()].filter((s) => s.unlockOrder !== undefined).map((s) => [s.id, s.unlockOrder]);
-    expect(locked.sort((a, b) => (a[1] as number) - (b[1] as number))).toEqual([
-      ["resign", 1],
-      ["loan", 2],
-      ["jeonse", 3],
-      ["wedding", 4],
-    ]);
   });
 
   for (const id of ["resign", "loan", "jeonse", "wedding"]) {

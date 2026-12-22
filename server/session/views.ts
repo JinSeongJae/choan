@@ -29,7 +29,6 @@ export function publicScenario(s: Scenario): PublicScenario {
       stage: g.stage ?? null,
       requires: requiredGoalIndex(s, index),
     })),
-    unlockAfter: s.unlockOrder ?? null,
     personalities: s.personalityOptions.map(publicPersonality),
     profile: s.counterpartProfile
       ? {

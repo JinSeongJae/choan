@@ -155,11 +155,9 @@ export function createApp(partial: Partial<AppDeps> = {}) {
   });
 
   app.get("/api/scenarios", (_req, res) => {
-    // 발표 데모 순서: 연봉 협상을 맨 앞에
-    // 열린 상황 다음에 잠긴 상황(여는 순서대로)
-    const order = ["salary", "holiday", "noise"];
-    const rank = (s: { id: string; unlockOrder?: number }) =>
-      s.unlockOrder !== undefined ? 100 + s.unlockOrder : order.includes(s.id) ? order.indexOf(s.id) : 50;
+    // 모든 상황은 처음부터 열려 있다 (단계만 앞 단계를 깨야 열린다). 보여 주는 순서만 정한다
+    const order = ["salary", "holiday", "noise", "resign", "loan", "jeonse", "wedding"];
+    const rank = (s: { id: string }) => (order.includes(s.id) ? order.indexOf(s.id) : order.length);
     const list = [...scenarios.values()].sort((a, b) => rank(a) - rank(b));
     res.json(list.map(publicScenario));
   });

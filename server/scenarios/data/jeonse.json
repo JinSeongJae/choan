@@ -5,7 +5,6 @@
   "userRole": "세입자",
   "counterpartRole": "집주인",
   "relationship": "2년 동안 세 들어 산 집의 집주인",
-  "unlockOrder": 3,
   "counterpartSpeech": "세입자에게 쓰는 존댓말. 시세 얘기를 자주 꺼내며 물러서지 않으려 한다.",
   "userSpeech": "집주인에게 쓰는 존댓말",
   "situation": "전세 만기 두 달 전, 집주인이 보증금을 5천만 원 올려 달라고 연락해 왔습니다. 계약갱신청구권은 지난번에 이미 썼습니다. 이사 갈 형편은 아니지만 그만큼 올리기도 어렵습니다.",

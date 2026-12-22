@@ -1637,13 +1637,6 @@ html.snap {
 }
 
 /* 잠긴 기본 상황 묶음 제목 (설정 1단계) */
-.options-heading {
-  margin: 12px 0 0;
-  color: var(--sub);
-  font-size: 0.88rem;
-  font-weight: 700;
-}
-
 /* 캐릭터 일러스트: 숨쉬기·눈 깜빡임·감정 효과 (움직임 줄이기 설정이면 멈춤) */
 .portrait .pt-head,
 .portrait .pt-body,
