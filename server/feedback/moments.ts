@@ -16,6 +16,7 @@ export const KIND_LABEL: Record<MomentKind, string> = {
   emotional_only: "감정에만 호소",
   too_indirect: "너무 돌려 말함",
   honorific: "말투가 어긋남",
+  took_back: "앞에서 한 말을 뒤집음",
   settled_early: "너무 일찍 받아들임",
   missed: "근거를 댈 기회를 놓침",
 };
@@ -25,6 +26,7 @@ const SCORE: Record<MomentKind, number> = {
   retreat: 100,
   swayed: 95,
   settled_early: 90,
+  took_back: 85,
   aggressive: 80,
   emotional_only: 60,
   too_indirect: 50,
@@ -42,6 +44,9 @@ export interface FoundMoment {
   score: number;
 }
 
+/** 인용은 판정 LLM이 고른 부분이 원문에 그대로 있으면 그것, 아니면 발언 전체(원문 그대로) */
+export const quoteOf = (entry: TurnLog): string => verifyQuote(entry.judgment.quote, entry.userText) || entry.userText;
+
 function kindsOf(log: TurnLog, scenario: Scenario, goalTarget: number, remaining: number): MomentKind[] {
   const j = log.judgment;
   const ev = log.events;
@@ -56,6 +61,7 @@ function kindsOf(log: TurnLog, scenario: Scenario, goalTarget: number, remaining
     log.after.offerLevel < scenario.hidden.ceiling
   )
     kinds.push("settled_early");
+  if (j.tookBack) kinds.push("took_back");
   if (j.tooAggressive) kinds.push("aggressive");
   // 감정형 대화에서는 마음을 말하는 것 자체가 잘못이 아니다
   if (j.emotionalOnly && scenario.mode !== "emotional") kinds.push("emotional_only");
@@ -98,6 +104,8 @@ function describe(
       const goal = ladder[goalTarget]!;
       return `목표(${goal})에 못 미친 ${eul(got)} 먼저 받아들였어요.${roomText} 남은 방법을 한 번 더 써 볼 수 있었어요.`;
     }
+    case "took_back":
+      return `앞에서 한 말을 스스로 뒤집었어요. 틀린 것을 바로잡는 건 좋지만, 남은 근거로 바로 이어 가지 않으면 다른 말까지 약하게 들려요.`;
     case "aggressive":
       return `말이 날카로워서 상대가 마음을 닫기 시작했어요. 관계와 인내심이 함께 내려갔고, 이번 말로는 양보를 받을 수 없었어요.`;
     case "emotional_only":
@@ -116,6 +124,18 @@ function describe(
  * goalTarget: 사용자가 고른 목표 단계 (주지 않으면 상대의 숨은 상한)
  */
 export function findMoments(
+  log: TurnLog[],
+  scenario: Scenario,
+  goalTarget: number = scenario.hidden.ceiling,
+): FoundMoment[] {
+  return allMoments(log, scenario, goalTarget)
+    .sort((a, b) => b.score - a.score || a.turn - b.turn)
+    .slice(0, MAX_MOMENTS)
+    .sort((a, b) => a.turn - b.turn);
+}
+
+/** 밀린 순간 전부 (채점용). 한 턴에 하나, 턴 순서대로 */
+export function allMoments(
   log: TurnLog[],
   scenario: Scenario,
   goalTarget: number = scenario.hidden.ceiling,
@@ -146,28 +166,24 @@ export function findMoments(
     if (kinds.length === 0) continue;
 
     const kind = kinds.reduce((best, k) => (SCORE[k] > SCORE[best] ? k : best));
-    // 인용은 판정 LLM이 고른 부분이 원문에 그대로 있으면 그것, 아니면 발언 전체(원문 그대로)
-    const quote = verifyQuote(j.quote, entry.userText) || entry.userText;
     candidates.push({
       turn: entry.turn,
       kind,
-      quote,
+      quote: quoteOf(entry),
       why: describe(kind, entry, scenario, remaining, goalTarget),
       remainingTriggers: remaining,
       score: SCORE[kind],
     });
   }
 
-  return candidates
-    .sort((a, b) => b.score - a.score || a.turn - b.turn)
-    .slice(0, MAX_MOMENTS)
-    .sort((a, b) => a.turn - b.turn);
+  return candidates;
 }
 
 // ---------------------------------------------------------------- 결과 두 축
 
-export function quadrantOf(goalMet: boolean, relStart: number, relEnd: number): Quadrant {
-  const kept = relEnd >= relStart;
+/** strain: 상대가 언짢거나 떠난 채 끝났으면 관계를 지켰다고 하지 않는다 */
+export function quadrantOf(goalMet: boolean, relStart: number, relEnd: number, strain: unknown = null): Quadrant {
+  const kept = relEnd >= relStart && !strain;
   if (goalMet) return kept ? "win_keep" : "win_lose";
   return kept ? "lose_keep" : "lose_lose";
 }
@@ -178,6 +194,10 @@ export function quadrantOf(goalMet: boolean, relStart: number, relEnd: number): 
  */
 export function headlineOf(input: {
   quadrant: Quadrant;
+  /** 상대가 언짢거나 떠난 채 끝났는가 */
+  strained?: boolean;
+  /** 관계 온도는 그대로인데 언짢게 끝났을 때의 문구 */
+  strainText?: string | null;
   agreed: boolean;
   goalMet: boolean;
   offerLevel: number;
@@ -192,7 +212,7 @@ export function headlineOf(input: {
     const lv = (a: AttemptSummary) => a.outcomeLevel ?? -1;
     const outcomeUp = lv(cur) > lv(prev);
     const outcomeDown = lv(cur) < lv(prev);
-    const relUp = cur.relationship > prev.relationship;
+    const relUp = cur.relationship > prev.relationship && !input.strained;
     const relDown = cur.relationship < prev.relationship;
     if (outcomeUp && !relDown) {
       return {
@@ -216,12 +236,16 @@ export function headlineOf(input: {
     return {
       text: kept
         ? `목표엔 못 미쳤지만, ${eul(input.outcomeLabel)} 얻어 내고 관계도 지켰어요.`
-        : `${eul(input.outcomeLabel)} 얻어 냈지만, 관계가 상했어요.`,
+        : `${eul(input.outcomeLabel)} 얻어 냈지만, ${input.strainText ?? "관계가 상했어요."}`,
       tone: "partial",
     };
   }
-  return { text: QUADRANT_TEXT[input.quadrant], tone: input.quadrant };
+  return { text: quadrantTextOf(input.quadrant, input.strainText ?? null), tone: input.quadrant };
 }
+
+/** 두 축 결과 문구. strainText가 있으면 관계 쪽 말을 그것으로 바꾼다 */
+export const quadrantTextOf = (q: Quadrant, strainText: string | null): string =>
+  strainText ? `${q.startsWith("win") ? "원하는 것은 얻었지만" : "원하는 것을 얻지 못했고"}, ${strainText}` : QUADRANT_TEXT[q];
 
 export const QUADRANT_TEXT: Record<Quadrant, string> = {
   win_keep: "원하는 것도 얻고, 관계도 지켰어요.",

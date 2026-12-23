@@ -70,6 +70,19 @@ function ScoreCard({ score, prev, attempts }: { score: Scorecard; prev: ScoreRec
               <span style={{ width: `${(100 * i.points) / i.max}%` }} />
             </div>
             <small>{i.detail}</small>
+            {i.reasons.length > 0 && (
+              <ul className="score-reasons" aria-label={`${i.label} 점수의 까닭`}>
+                {i.reasons.map((r, k) => (
+                  <li key={k}>
+                    <q>{r.quote}</q>
+                    <span>
+                      {r.turn}턴 · {r.text}
+                      {r.points !== null && r.points !== 0 && <b> {r.points > 0 ? `+${r.points}` : r.points}점</b>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </li>
         ))}
         {score.penalties.map((p) => (

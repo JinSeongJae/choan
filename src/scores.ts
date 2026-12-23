@@ -2,9 +2,9 @@
 
 import { saveLocal } from "./storage";
 
-// v2: 채점 항목을 결과·관계·명확성·자신감으로 바꾸며 점수 체계가 달라져, 예전(v1) 기록과는 비교하지 않는다
-const KEY = "ttr.scores.v2";
-const OLD_KEYS = ["ttr.scores.v1"];
+// v3: 자신감·관계 점수 기준이 달라져(12-23), 예전 기록과는 비교하지 않는다
+const KEY = "ttr.scores.v3";
+const OLD_KEYS = ["ttr.scores.v1", "ttr.scores.v2"];
 
 export interface ScoreRecord {
   last: number;

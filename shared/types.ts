@@ -133,6 +133,7 @@ export interface TurnResponse {
 // ---------------------------------------------------------------- 피드백 (대화가 끝난 뒤에만 나간다)
 
 export type MomentKind =
+  | "took_back" // 앞에서 한 자기 말을 뒤집음
   | "retreat" // 스스로 물러섬
   | "swayed" // 압박에 밀림
   | "aggressive" // 공격적
@@ -175,12 +176,23 @@ export interface AttemptSummary {
 }
 
 /** 채점표의 한 항목. 같은 대화 기록이면 언제나 같은 점수 (규칙 엔진 기록으로만 계산) */
+export interface ScoreReason {
+  turn: number;
+  /** 사용자 원문 그대로 (길면 뒤를 줄임) */
+  quote: string;
+  text: string;
+  /** 이 말로 더하거나 뺀 점수. 점수로 딱 나눌 수 없으면 null */
+  points: number | null;
+}
+
 export interface ScoreItem {
   key: "outcome" | "relationship" | "clarity" | "confidence";
   label: string;
   points: number;
   max: number;
   detail: string;
+  /** 이 점수가 나온 까닭: 사용자가 실제로 한 말과 그 영향 (관계·자신감만) */
+  reasons: ScoreReason[];
 }
 
 /** 턴마다 무슨 일이 있었는지 (채점표의 턴 줄) */

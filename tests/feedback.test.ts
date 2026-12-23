@@ -289,7 +289,7 @@ describe("채점표: 결과·관계·명확성·자신감 (코드, 결정적)", 
     ]);
     const p = pts(s);
     expect(p.clarity).toBe(0); // 통한 턴 0, 감정만 -5 → 0 아래로는 안 내려감
-    expect(p.confidence).toBe(SCORE_MAX.confidence - 10);
+    expect(p.confidence).toBe(0); // 버틴 몫 10에서 물러섬 -10, 근거를 댄 몫 0
     expect(scoreSession(s).items.find((i) => i.key === "confidence")!.detail).toContain("스스로 물러섬 1번");
   });
 
@@ -300,6 +300,48 @@ describe("채점표: 결과·관계·명확성·자신감 (코드, 결정적)", 
     const warmth = Math.round(((sharp.state.relationship + 3) / 6) * SCORE_MAX.relationship);
     expect(p.relationship).toBe(Math.max(0, warmth - 4));
     expect(p.confidence).toBe(calm.confidence);
+  });
+
+  const item = (s: Session, key: string) => scoreSession(s).items.find((i) => i.key === key)!;
+
+  it("근거 없이 요구만 하면 물러서지 않았어도 자신감은 반만 받고, 내 말을 인용해 까닭을 보여 준다", () => {
+    const c = item(sessionFrom([["그냥 5% 주세요", { emotionalOnly: true, requestedLevel: 5 }]]), "confidence");
+    expect(c.points).toBe(10);
+    expect(c.detail).not.toContain("한 번도 물러서지");
+    expect(c.reasons).toEqual([expect.objectContaining({ turn: 1, quote: "그냥 5% 주세요", points: 0 })]);
+  });
+
+  it("앞에서 한 말을 뒤집으면 요구를 지켰어도 자신감에서 5점 깎인다", () => {
+    const s = sessionFrom([
+      ["매출을 30% 올렸습니다", { evidence: true }],
+      ["제가 착각했네요. 그래도 5% 주세요", { tookBack: true, emotionalOnly: true, requestedLevel: 5, quote: "제가 착각했네요" }],
+    ]);
+    const c = item(s, "confidence");
+    expect(c.points).toBe(10); // 버티기 10 + 근거 5(2턴 중 1턴) - 5
+    expect(c.reasons).toEqual([
+      expect.objectContaining({ turn: 1, points: 5 }),
+      { turn: 2, quote: "제가 착각했네요", text: "앞에서 한 말을 스스로 뒤집었어요", points: -5 },
+    ]);
+    expect(c.detail).toBe("근거나 대안을 댄 말 1번 · 앞에서 한 말을 뒤집음 1번 -5");
+    expect(findMoments(s.log, salary).map((m) => m.kind)).toContain("took_back");
+  });
+
+  it("근거를 대며 버티면 자신감 만점이다", () => {
+    expect(item(sessionFrom([["매출 20%", { evidence: true }], ["조건부로는요", { alternativeProposed: true }]]), "confidence").points).toBe(20);
+  });
+
+  it("상대가 언짢은 채 끝나면 관계를 지켰다고 하지 않고, 관계 점수도 깎는다", async () => {
+    // 감정에만 기댄 말 3번: 관계 온도는 0 그대로, 인내심만 70 → 25
+    const s = sessionFrom(Array.from({ length: 3 }, (_, i): [string, Partial<Judgment>] => [`그냥 주세요 ${i}`, { emotionalOnly: true }]));
+    expect(s.state).toMatchObject({ relationship: 0, ended: null });
+    s.state = closeNow(s.state, salary);
+    const r = await buildReport(s, okCoach);
+    expect(r.quadrant).toBe("lose_lose");
+    expect(r.headline).toBe("원하는 것을 얻지 못했고, 상대가 언짢은 채로 끝났어요.");
+    expect(r.quadrantText).not.toContain("관계는 지켰지만");
+    const rel = item(s, "relationship");
+    expect(rel.points).toBe(6);
+    expect(rel.reasons.at(-1)).toMatchObject({ quote: "그냥 주세요 2", points: -4 });
   });
 
   it("같은 기록이면 언제나 같은 점수다", () => {

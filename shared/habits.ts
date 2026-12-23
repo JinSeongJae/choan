@@ -17,6 +17,7 @@ export const HABITS: Record<MomentKind, { label: string; advice: string }> = {
   emotional_only: { label: "감정에만 기대는 편이에요", advice: "서운함을 말한 뒤 숫자나 사례를 하나 붙여 보세요." },
   too_indirect: { label: "돌려 말하는 편이에요", advice: "원하는 것을 첫 두 문장 안에 분명히 말해 보세요." },
   honorific: { label: "말투가 어긋나는 편이에요", advice: "첫마디의 말투를 미리 정해 두고 끝까지 지켜 보세요." },
+  took_back: { label: "앞에서 한 말을 뒤집는 편이에요", advice: "틀린 부분만 짧게 바로잡고, 아직 맞는 근거를 이어서 말해 보세요." },
   settled_early: { label: "너무 일찍 받아들이는 편이에요", advice: "고맙다고 한 뒤 “한 가지만 더 말씀드려도 될까요?”를 붙여 보세요." },
   missed: { label: "근거 없이 말할 때가 많아요", advice: "말하기 전에 근거를 하나 정해 두고, 말마다 하나씩 써 보세요." },
 };

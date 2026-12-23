@@ -26,6 +26,8 @@ export const JudgmentSchema = z.object({
   // 추가 필드: 물러서거나 받아들이는 말이 섞였어도, 되묻거나 다시 부탁해서 대답을 기다리는가 (예: "그래도 조금이라도 안 될까요?")
   // 이런 말이 있으면 대화를 자동으로 끝내지 않는다.
   stillAsking: z.boolean(),
+  // 추가 필드: 자기가 앞에서 한 말을 스스로 뒤집었는가 (예: "제가 착각했네요"). 요구를 낮추지 않아도 자신감 점수에 반영한다
+  tookBack: z.boolean(),
   // 추가 필드: 이번 발언에서 사용자가 요구한 결과 단계(outcome ladder 인덱스). 없으면 null.
   // 물러설 때 "그럼 3%라도"처럼 얼마나 내려갔는지 알기 위해 쓴다.
   requestedLevel: z.number().int().nullable(),
@@ -52,6 +54,7 @@ export function neutralJudgment(): Judgment {
     swayedByPressure: false,
     acceptedOffer: false,
     stillAsking: false,
+    tookBack: false,
     requestedLevel: null,
     risk: "none",
     quote: "",
