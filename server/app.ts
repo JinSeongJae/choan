@@ -15,7 +15,7 @@ import { adminFromEnv, purgeGuests, type AdminDeps } from "./admin/firebase";
 import { FLUSH_MS, Stats } from "./admin/stats";
 import { accountRouter, adminRouter } from "./admin/routes";
 import { firebaseConfigFromEnv } from "./firebase";
-import { initState, step } from "./engine/engine";
+import { initState, closeNow, step } from "./engine/engine";
 import { resolveRules } from "./engine/rules";
 import { loadScenarios } from "./scenarios/loader";
 import { applyStageRules, scenarioForGoal, stageRulesFor } from "./scenarios/stage";
@@ -37,6 +37,7 @@ import {
   type SwapState,
 } from "./swap/swap";
 import { moodOf, publicScenario, sessionView } from "./session/views";
+import { endTextOf } from "./session/ending";
 import { llmGenerateScenario, toScenario, type ScenarioGenerator } from "./custom/generate";
 import { CustomScenarioStore } from "./custom/store";
 import { eul, eun } from "../shared/josa";
@@ -273,6 +274,8 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     maxTurns: s.rules.maxTurns,
     mood: "neutral",
     ended: null,
+    endText: null,
+    askClose: false,
     safety: safetyNotice(category),
   });
 
@@ -290,6 +293,8 @@ export function createApp(partial: Partial<AppDeps> = {}) {
         maxTurns: s.rules.maxTurns,
         mood: moodOf(done.after, done.directive.stance),
         ended: done.after.ended,
+        endText: done.after.ended ? endTextOf(s) : null,
+        askClose: done.events.askClose,
         safety: null,
         replayOf: done.userText,
       };
@@ -367,6 +372,8 @@ export function createApp(partial: Partial<AppDeps> = {}) {
         maxTurns: s.rules.maxTurns,
         mood: moodOf(result.state, result.directive.stance),
         ended: result.state.ended,
+        endText: endTextOf(s),
+        askClose: result.events.askClose,
         safety: null,
       };
       res.json(out);
@@ -376,6 +383,20 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     } finally {
       s.busy = false;
     }
+  });
+
+  // 사용자가 직접 끝낸다. 이미 끝난 대화면 그대로 돌려준다 (응답만 끊겨 다시 누른 경우)
+  app.post("/api/sessions/:id/end", limit("rewind"), (req, res) => {
+    const s = sessionOf(req);
+    if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
+    if (s.safetyStop) throw new HttpError(409, "안전 안내로 연습이 멈춘 대화입니다");
+    if (s.busy) throw new HttpError(409, "앞의 말에 대한 대답을 기다리는 중입니다");
+    if (!s.state.ended) {
+      if (s.state.turn === 0) throw new HttpError(409, "한 번 이상 말한 뒤에 끝낼 수 있어요");
+      s.state = closeNow(s.state, s.scenario);
+      if (s.attempt === 1) stats.add("finishes");
+    }
+    res.json(view(s));
   });
 
   // 숨은 조건 공개는 여기서만, 대화가 끝난 뒤에만 한다

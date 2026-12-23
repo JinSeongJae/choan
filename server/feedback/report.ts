@@ -9,14 +9,8 @@ import { transcript } from "../llm/prompts";
 import type { Session } from "../session/store";
 import { nextGoalIndex } from "../scenarios/stage";
 import { scoreSession } from "./score";
+import { endTextOf } from "../session/ending";
 import { findMoments, headlineOf, KIND_LABEL, QUADRANT_TEXT, quadrantOf, type FoundMoment } from "./moments";
-
-const END_TEXT = {
-  agreed: "합의로 끝났어요",
-  walked_out: "상대가 대화를 끊었어요",
-  broken: "관계가 크게 상해서 끝났어요",
-  turn_limit: "정해진 턴을 다 써서 끝났어요",
-} as const;
 
 // ---------------------------------------------------------------- 코칭 LLM
 
@@ -117,11 +111,13 @@ export function summarizeAttempt(s: Session): AttemptSummary {
   const sc = s.scenario;
   const st = s.state;
   const agreed = st.ended === "agreed";
+  // 얻은 것 없이 끝나도 결과 단계는 보여 준다 (예: "0%에서 4%까지 올렸어요"로 비교)
+  const settled = agreed || st.ended === "no_deal";
   return {
     attempt: s.attempt,
     fromTurn: s.rewoundFrom,
-    outcomeLabel: agreed ? sc.outcomeLadder[st.offerLevel]! : "합의 없음",
-    outcomeLevel: agreed ? st.offerLevel : null,
+    outcomeLabel: settled ? sc.outcomeLadder[st.offerLevel]! : "합의 없음",
+    outcomeLevel: settled ? st.offerLevel : null,
     agreed,
     goalMet: agreed && st.offerLevel >= sc.goalOptions[s.goalIndex]!.target,
     relationship: st.relationship,
@@ -209,7 +205,7 @@ export async function buildReport(s: Session, coach: Coach = llmCoach): Promise<
       goalLabel: goal.label,
       goalMet,
       ended: st.ended,
-      endText: END_TEXT[st.ended],
+      endText: endTextOf(s)!,
     },
     relationship: { start: relStart, end: st.relationship, min: -3, max: 3 },
     stage,

@@ -62,6 +62,7 @@ export async function act(input: ActInput, generate: LineGenerator = llmLineGene
       guardKeywords: scenario.hidden.guardKeywords,
       ladderPhrases: scenario.hidden.ladderPhrases,
       lastUserText: lastUser,
+      ending: directive.endConversation,
     });
 
   const system = actorSystemPrompt(scenario, input.personality);

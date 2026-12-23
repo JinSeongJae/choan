@@ -46,9 +46,7 @@ function kindsOf(log: TurnLog, scenario: Scenario, goalTarget: number, remaining
   const j = log.judgment;
   const ev = log.events;
   const kinds: MomentKind[] = [];
-  if (ev.anchorDropped) kinds.push(j.retreated ? "retreat" : "swayed");
-  // 아무것도 얻지 못한 채 받아들인 것은 물러선 것과 같다 (얻어 낸 양보를 받아들인 것은 밀린 순간이 아님)
-  else if (ev.accepted && log.after.offerLevel <= scenario.hidden.initialOffer) kinds.push("retreat");
+  if (ev.anchorDropped) kinds.push(j.retreated || !j.swayedByPressure ? "retreat" : "swayed");
   // 양보를 조금 얻었어도, 목표에 못 미치고 아직 쓸 방법이 남아 있었는데 먼저 받아들였으면 밀린 순간
   // (방법을 다 쓰고 받아들인 것은 밀린 순간이 아님)
   else if (
@@ -82,6 +80,11 @@ function describe(
   switch (kind) {
     case "retreat":
     case "swayed": {
+      // 얼마로 낮출지는 말하지 않고 물러섰다
+      if (a.userAnchor === b.userAnchor) {
+        const gave = kind === "retreat" ? "요구를 스스로 거둬들였어요." : "상대의 압박에 밀려 요구를 접었어요.";
+        return `${ladder[b.userAnchor]}까지 바랐는데, ${gave}${roomText} 물러서는 말은 상대에게 더 양보하지 않아도 된다는 신호가 돼요.`;
+      }
       const from = ladder[b.userAnchor];
       const to = ladder[a.userAnchor];
       const head =

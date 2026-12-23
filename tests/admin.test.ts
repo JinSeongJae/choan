@@ -250,8 +250,10 @@ describe("대시보드", () => {
     await request(app).post(`${url}/call`).expect(200);
     await request(app).post(`${url}/call`).expect(200);
     await request(app).post(`${url}/turns`).send({ text: "비밀 발언 어쩔 수 없죠" }).expect(200);
+    await request(app).post(`${url}/end`).expect(200);
     await request(app).post(`${url}/rewind`).send({ turn: 1 }).expect(200);
     await request(app).post(`${url}/turns`).send({ text: "비밀 발언 어쩔 수 없죠" }).expect(200);
+    await request(app).post(`${url}/end`).expect(200);
     const r = (await as("boss", "get", "/overview").expect(200)).body;
     const today = r.days.at(-1);
     expect(r.days).toHaveLength(7);

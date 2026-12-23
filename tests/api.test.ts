@@ -36,7 +36,7 @@ const FORBIDDEN_KEYS = new Set([
   "hidden", "override", "addTriggers", "addFears", "addGuardKeywords", "ceiling", "offerLevel", "unlocked", "patience", "userAnchor", "bonusesGranted", "pendingGain",
   "triggers", "fears", "redLines", "guardKeywords", "ladderPhrases", "fallbackLines",
   "directive", "judgment", "log", "events", "rules", "outcomeLadder", "initialPatience",
-  "mustNotReveal", "actingNotes", "stance", "allowedOffer",
+  "goalLevel", "mustNotReveal", "actingNotes", "stance", "allowedOffer",
 ]);
 
 function allKeys(node: unknown, out: string[] = []): string[] {
@@ -134,12 +134,27 @@ describe("API: 대화 흐름", () => {
     expect(v).toMatchObject({ turn: 0, maxTurns: 10, mood: "neutral", ended: null, goalLabel: "5% 인상 받기" });
   });
 
-  it("바로 물러서면 한 턴 만에 합의로 끝나고, 더 말할 수 없다", async () => {
+  it("물러서면 마칠지 묻고, 직접 끝내면 '합의'라고 하지 않으며, 더 말할 수 없다", async () => {
     const a = app();
     const { sessionId } = await start(a);
+    const end = () => request(a).post(`/api/sessions/${sessionId}/end`);
+    await end().expect(409); // 한마디도 하지 않았으면 끝낼 수 없다
     const r = await request(a).post(`/api/sessions/${sessionId}/turns`).send({ text: "그럼 어쩔 수 없죠" }).expect(200);
-    expect(r.body).toMatchObject({ turn: 1, ended: "agreed", mood: "agreed" });
+    expect(r.body).toMatchObject({ turn: 1, ended: null, endText: null, askClose: true });
+    expectNoLeak(r.body);
+    const e = await end().expect(200);
+    expect(e.body).toMatchObject({ ended: "no_deal", endText: "목표를 이루지 못하고 끝났어요" });
+    expectNoLeak(e.body);
+    expect((await end().expect(200)).body).toEqual(e.body); // 두 번 눌러도 같다
     await request(a).post(`/api/sessions/${sessionId}/turns`).send({ text: "잠깐만요" }).expect(409);
+  });
+
+  it("일부만 얻고 끝내면 얻은 만큼 알려 준다", async () => {
+    const a = app();
+    const { sessionId } = await start(a);
+    await request(a).post(`/api/sessions/${sessionId}/turns`).send({ text: "매출이 늘었습니다" }).expect(200);
+    const e = await request(a).post(`/api/sessions/${sessionId}/end`).expect(200);
+    expect(e.body).toMatchObject({ ended: "agreed", endText: "‘1%’로 이야기를 마무리했어요" });
   });
 
   it("양보를 받으면 표정이 '양보'로 바뀐다", async () => {

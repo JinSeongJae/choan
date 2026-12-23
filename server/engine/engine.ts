@@ -4,7 +4,8 @@
 import type { Judgment } from "./judgment";
 import type { EngineRules } from "./rules";
 
-export type EndReason = "agreed" | "broken" | "walked_out" | "turn_limit";
+/** no_deal: 처음보다 나아진 것 없이 사용자가 대화를 끝냄 */
+export type EndReason = "agreed" | "no_deal" | "broken" | "walked_out" | "turn_limit";
 
 export interface EngineState {
   turn: number;
@@ -18,7 +19,9 @@ export interface EngineState {
   patience: number;
   /** 관계 온도 -3~+3 */
   relationship: number;
-  /** 사용자가 마지막으로 요구한 단계. 물러서면 내려간다 */
+  /** 처음 정한 목표 단계 */
+  goalLevel: number;
+  /** 사용자가 마지막으로 요구한 단계. 더 낮은 단계를 말하며 물러서면 내려가고, 다시 높게 요구하면 목표까지 올라간다 */
   userAnchor: number;
   /** 이미 받은 관계 보너스 문턱 (같은 문턱으로 두 번 양보하지 않게) */
   bonusesGranted: number[];
@@ -56,6 +59,8 @@ export interface TurnEvents {
   anchorDropped: boolean;
   /** 상대의 현재 제안을 받아들여 매듭지었는가 */
   accepted: boolean;
+  /** 물러섰거나 낮춘 요구가 채워졌다: 끝내지 않고 사용자에게 "여기서 마칠까요?"를 묻는다 */
+  askClose: boolean;
   /** 너무 돌려 말해서 요구가 무시됐는가 */
   ignoredAsIndirect: boolean;
   /** 이번 턴에 양보를 받을 수 있는 발언이었는가 (감정만·공격·돌려 말하기가 아님) */
@@ -95,6 +100,7 @@ export function initState(scenario: EngineScenario, goalTarget: number): EngineS
     unlocked: [],
     patience: clamp(scenario.hidden.initialPatience, 0, 100),
     relationship: clamp(scenario.hidden.initialRelationship, -3, 3),
+    goalLevel: clamp(goalTarget, 0, top),
     userAnchor: clamp(goalTarget, 0, top),
     bonusesGranted: [],
     pendingGain: 0,
@@ -140,13 +146,13 @@ export function step(
     judgment.retreated || (judgment.swayedByPressure && rules.swayedTreatedAsRetreat);
   let anchorDropped = false;
   if (retreat) {
+    // 얼마로 낮출지 말했을 때만 요구를 낮춘다. "어쩔 수 없죠"만으로는 요구가 0이 되지 않는다 (더 이야기할 수 있게)
     const req = judgment.requestedLevel;
-    const target =
-      req !== null && req >= 0 && req < s.userAnchor ? Math.max(req, s.offerLevel) : s.offerLevel;
-    if (target < s.userAnchor) {
-      s.userAnchor = target;
-      anchorDropped = true;
-    }
+    anchorDropped = s.offerLevel < s.userAnchor && (req === null || req < s.userAnchor);
+    if (anchorDropped && req !== null && req >= 0) s.userAnchor = Math.max(req, s.offerLevel);
+  } else if (judgment.requestedLevel !== null && judgment.requestedLevel > s.userAnchor) {
+    // 낮췄던 요구를 다시 올렸다
+    s.userAnchor = Math.min(judgment.requestedLevel, s.goalLevel);
   }
 
   // 3) 양보 조건. 돌려 말하기(못 알아들은 척), 감정 호소만(협상형), 공격적 발언은 양보로 이어지지 않는다.
@@ -198,14 +204,24 @@ export function step(
   const askedMore = judgment.requestedLevel !== null && judgment.requestedLevel > s.offerLevel;
   // 마음이 아직 풀리는 중(쌓인 단계가 남았고 지금 더 오를 수 있음)이면 고맙다는 말로 끝내지 않고 대화를 이어 간다
   const stillRising = s.pendingGain > 0 && s.offerLevel < cap;
-  const accepted = judgment.acceptedOffer && !askedMore && s.offerLevel < s.userAnchor && !stillRising;
+  const accepting = judgment.acceptedOffer && !askedMore && !stillRising;
+  // 받아들이면서 되묻는 것이 남았으면 끝내지 않고 마칠지 묻는다
+  // 얻은 것이 없으면(처음 제안 그대로) "알겠습니다"도 물러선 말이다. 이때도 끝내지 않고 묻는다
+  const gotSomething = s.offerLevel > scenario.hidden.initialOffer;
+  const accepted = accepting && gotSomething && !judgment.stillAsking && s.offerLevel < s.goalLevel;
+  if (accepting && !gotSomething && s.offerLevel < s.userAnchor) anchorDropped = true;
   if (accepted) s.userAnchor = s.offerLevel;
 
   // 6) 종료 판정 (순서가 결과를 정하므로 고정)
-  if (s.offerLevel >= s.userAnchor) s.ended = "agreed";
+  // 자동으로 끝나는 것은 목표를 이뤘거나, 제안을 분명히 받아들였을 때뿐이다
+  if (s.offerLevel >= s.goalLevel) s.ended = "agreed";
+  else if (accepted) s.ended = "agreed";
   else if (s.patience <= 0) s.ended = "walked_out";
   else if (s.relationship <= -3) s.ended = "broken";
   else if (s.turn >= rules.maxTurns) s.ended = "turn_limit";
+
+  const loweredGoalMet = offerDelta > 0 && s.offerLevel >= s.userAnchor;
+  const askClose = !s.ended && (loweredGoalMet || (retreat && !judgment.stillAsking) || accepting);
 
   const events: TurnEvents = {
     newTriggers,
@@ -216,11 +232,19 @@ export function step(
     patienceDelta: s.patience - patBefore,
     anchorDropped,
     accepted,
+    askClose,
     ignoredAsIndirect: judgment.tooIndirect,
     couldConcede,
   };
 
   return { state: s, directive: buildDirective(s, judgment, events, scenario), events };
+}
+
+/** 사용자가 직접 대화를 끝낸다. 얻어 낸 제안이 있으면 그 제안으로, 없으면 합의 없이 끝난다 */
+export function closeNow(prev: EngineState, scenario: EngineScenario): EngineState {
+  if (prev.ended) return prev;
+  const ended = prev.offerLevel > scenario.hidden.initialOffer ? "agreed" : "no_deal";
+  return { ...prev, userAnchor: prev.offerLevel, ended };
 }
 
 function buildDirective(
@@ -237,12 +261,13 @@ function buildDirective(
     stance = "closing";
     emotion = {
       agreed: "정리하는 분위기",
+      no_deal: "이야기를 정리하는 분위기",
       walked_out: "화가 나서 대화를 끝냄",
       broken: "크게 상처받고 마음을 닫음",
       turn_limit: "지쳐서 이야기를 마무리함",
     }[s.ended];
     notes.push(
-      s.ended === "agreed"
+      s.ended === "agreed" || s.ended === "no_deal"
         ? `현재 제안(${scenario.outcomeLadder[s.offerLevel]})으로 이야기를 마무리한다.`
         : "더 이상 협상하지 않고 대화를 끝낸다.",
     );
@@ -270,6 +295,10 @@ function buildDirective(
   }
   if (ev.anchorDropped && !s.ended) {
     notes.push("상대가 요구를 낮췄으니 더 양보할 이유가 없다.");
+  }
+
+  if (!s.ended) {
+    notes.push("아직 대화가 끝나지 않았다. '최종 결정'이나 '이야기는 여기까지' 같은 말로 결론을 못 박지 않는다.");
   }
 
   const mustNotReveal = [

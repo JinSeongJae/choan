@@ -102,6 +102,8 @@ export const api = {
   },
   session: (id: string) => inSession<SessionView>(id, ""),
   /** attempt: 지금 보고 있는 시도 번호. 응답만 끊겨서 다시 눌러도 되감은 화면을 다시 받는다 */
+  /** 사용자가 직접 대화를 끝낸다. 이미 끝난 대화여도 그대로 답이 온다 */
+  end: (id: string) => inSession<SessionView>(id, "/end", { method: "POST" }),
   rewind: (id: string, turn: number, attempt: number) =>
     inSession<SessionView>(id, "/rewind", { method: "POST", body: JSON.stringify({ turn, attempt }) }),
   feedback: (id: string) => inSession<FeedbackReport>(id, "/feedback", undefined, TIMEOUT_MS.ai),

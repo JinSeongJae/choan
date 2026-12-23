@@ -8,6 +8,8 @@ export interface GuardContext {
   ladderPhrases: Record<string, string[]>;
   /** 직전 사용자 발언. 사용자가 먼저 꺼낸 수치를 거절하며 되받는 것은 누설이 아니다. */
   lastUserText: string;
+  /** 이번 대사로 대화가 끝나는가. 끝나지 않는데 결론을 못 박으면 사용자가 끝난 줄 안다 */
+  ending?: boolean;
 }
 
 export interface GuardResult {
@@ -23,6 +25,9 @@ const KOREAN_DIGITS: Record<string, number> = {
 const NUMERIC_PERCENT = /(\d+(?:\.\d+)?)\s*(?:%|퍼센트|프로)/g;
 const KOREAN_PERCENT = /(?<![가-힣])([일이삼사오육칠팔구십])\s*(?:퍼센트|프로)/g;
 const NEGATION = /(어렵|어려|안 ?돼|안 ?되|못|힘들|힘듭|무리|곤란|불가|안 ?됩|어림)/;
+
+// "최종 결정은 위에서 해요"처럼 누가 정하는지 말하는 것은 괜찮다
+const FINAL_WORDS = /최종\s*(?:적으로|적인)?\s*(?:결정|결론|확정|제안|입장)(?!권|은|는|을|이 (?:아니|안|나))|(?:이야기|얘기|대화|면담)(?:는|은)?\s*(?:여기까지|이만|여기서 (?:끝|마무리|마치))/;
 
 interface PercentMention {
   value: number;
@@ -70,6 +75,10 @@ export function checkLine(line: string, ctx: GuardContext): GuardResult {
   for (const k of ctx.guardKeywords) {
     if (line.includes(k)) violations.push(`숨은 조건 노출 낱말 "${k}"`);
   }
+
+  // 4) 대화가 이어지는데 결론을 못 박는 말
+  const final = ctx.ending ? null : line.match(FINAL_WORDS);
+  if (final) violations.push(`대화가 끝나지 않았는데 결론을 못 박는 말 "${final[0]}"`);
 
   return { ok: violations.length === 0, violations };
 }

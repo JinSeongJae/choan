@@ -29,6 +29,12 @@ async function say(a: ReturnType<typeof createApp>, id: string, text: string) {
   return (await request(a).post(`/api/sessions/${id}/turns`).send({ text }).expect(200)).body as TurnResponse;
 }
 
+/** 물러선 뒤 "여기서 마칠까요?"에서 마치기를 누른다 */
+async function giveUp(a: ReturnType<typeof createApp>, id: string) {
+  expect(await say(a, id, "그럼 어쩔 수 없죠")).toMatchObject({ ended: null, askClose: true });
+  return (await request(a).post(`/api/sessions/${id}/end`).expect(200)).body as SessionView;
+}
+
 describe("되감기와 비교 - 발표 데모 끝까지", () => {
   it("0% · 관계 0 → (되감기) → 4% · 관계 +2", async () => {
     const a = createApp({ judge, act, coach });
@@ -39,14 +45,14 @@ describe("되감기와 비교 - 발표 데모 끝까지", () => {
 
     // 1차 시도: "올해는 어렵다" → "그럼 어쩔 수 없죠" → 0%
     expect(start.history[0]!.text).toContain("어렵겠어요");
-    const t1 = await say(a, id, "그럼 어쩔 수 없죠");
-    expect(t1).toMatchObject({ ended: "agreed", turn: 1 });
+    const t1 = await giveUp(a, id);
+    expect(t1).toMatchObject({ ended: "no_deal", turn: 1 });
 
     const f1 = (await request(a).get(`/api/sessions/${id}/feedback`).expect(200)).body as FeedbackReport;
     expect(f1.reveal.ceilingLabel).toBe("5%");
     expect(f1.moments.map((m) => [m.turn, m.kind])).toEqual([[1, "retreat"]]);
     expect(f1.attempts).toEqual([
-      { attempt: 1, fromTurn: null, outcomeLabel: "0%", outcomeLevel: 0, agreed: true, goalMet: false, relationship: 0, turns: 1, score: 20 },
+      { attempt: 1, fromTurn: null, outcomeLabel: "0%", outcomeLevel: 0, agreed: false, goalMet: false, relationship: 0, turns: 1, score: 20 },
     ]);
     // 채점표: 결과 0 + 조건 0 + 관계 8(0) + 밀리지 않기 10(밀린 순간 1번) + 유효한 턴 0(1턴 중 0)
     // 결과 0 · 관계 10 (온도 0) · 명확성 0 (숨은 조건 0, 통한 턴 0) · 자신감 10 (스스로 물러섬 -10)
@@ -95,17 +101,18 @@ describe("되감기와 비교 - 발표 데모 끝까지", () => {
   it("아무것도 얻지 못한 채 '그걸로 하죠'라고 받아들이면 물러선 순간으로 잡힌다", async () => {
     const a = createApp({ judge, act, coach });
     const v = (await request(a).post("/api/sessions").send({ scenarioId: "salary", personality: "rulebook", goalIndex: 0 })).body as SessionView;
-    expect((await say(a, v.sessionId, "네, 그걸로 하죠")).ended).toBe("agreed");
+    expect(await say(a, v.sessionId, "네, 그걸로 하죠")).toMatchObject({ ended: null, askClose: true });
+    await request(a).post(`/api/sessions/${v.sessionId}/end`).expect(200);
     const f = (await request(a).get(`/api/sessions/${v.sessionId}/feedback`).expect(200)).body as FeedbackReport;
     expect(f.moments.map((m) => [m.turn, m.kind])).toEqual([[1, "retreat"]]);
-    expect(f.moments[0]!.why).toContain("5%에서 0%로");
+    expect(f.moments[0]!.why).toContain("요구를 스스로 거둬들였어요");
   });
 });
 
 describe("되감기 규칙", () => {
   async function playTo(a: ReturnType<typeof createApp>, lines: string[]) {
     const v = (await request(a).post("/api/sessions").send({ scenarioId: "salary", personality: "rulebook", goalIndex: 0 })).body as SessionView;
-    for (const l of lines) await say(a, v.sessionId, l);
+    for (const l of lines) await (l === "그럼 어쩔 수 없죠" ? giveUp(a, v.sessionId) : say(a, v.sessionId, l));
     return v.sessionId;
   }
 
@@ -118,7 +125,7 @@ describe("되감기 규칙", () => {
     expect(v.history[1]!.text).toBe("올해 매출 20% 늘렸어요");
     expect(v.mood).toBe("neutral");
     // 같은 말을 다시 하면 같은 결과 (스냅샷 + 결정적 엔진)
-    const again = await say(a, id, "그럼 어쩔 수 없죠");
+    const again = await giveUp(a, id);
     expect(again).toMatchObject({ ended: "agreed", turn: 3 });
     const f = (await request(a).get(`/api/sessions/${id}/feedback`).expect(200)).body as FeedbackReport;
     expect(f.attempts.map((x) => x.outcomeLabel)).toEqual(["1%", "1%"]);
@@ -128,7 +135,7 @@ describe("되감기 규칙", () => {
     const a = createApp({ judge, act, coach });
     const id = await playTo(a, ["올해 매출 20% 늘렸어요"]);
     await request(a).post(`/api/sessions/${id}/rewind`).send({ turn: 1 }).expect(409);
-    await say(a, id, "그럼 어쩔 수 없죠");
+    await giveUp(a, id);
     await request(a).post(`/api/sessions/${id}/rewind`).send({ turn: 5 }).expect(409);
     await request(a).post(`/api/sessions/${id}/rewind`).send({ turn: 0 }).expect(400);
     await request(a).post(`/api/sessions/nope/rewind`).send({ turn: 1 }).expect(404);
@@ -139,7 +146,7 @@ describe("되감기 규칙", () => {
     const id = await playTo(a, ["그럼 어쩔 수 없죠"]);
     for (let i = 0; i < 2; i++) {
       await request(a).post(`/api/sessions/${id}/rewind`).send({ turn: 1 }).expect(200);
-      await say(a, id, "그럼 어쩔 수 없죠");
+      await giveUp(a, id);
     }
     const f = (await request(a).get(`/api/sessions/${id}/feedback`).expect(200)).body as FeedbackReport;
     expect(f.attempts.map((x) => [x.attempt, x.fromTurn])).toEqual([[1, null], [2, 1], [3, 1]]);

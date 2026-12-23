@@ -5,6 +5,7 @@ import type { Mood, PublicPersonality, PublicScenario, SessionView } from "../..
 import type { EngineState, Stance } from "../engine/engine";
 import type { Scenario } from "../scenarios/schema";
 import type { Session } from "./store";
+import { endTextOf } from "./ending";
 import { safetyNotice } from "../../shared/safety";
 import { requiredGoalIndex } from "../scenarios/stage";
 
@@ -45,6 +46,8 @@ export function moodOf(state: EngineState, stance: Stance | null): Mood {
   switch (state.ended) {
     case "agreed":
       return "agreed";
+    case "no_deal":
+      return "neutral";
     case "walked_out":
       return "walked_out";
     case "broken":
@@ -80,6 +83,7 @@ export function sessionView(s: Session, voice = false): SessionView {
     maxTurns: s.rules.maxTurns,
     mood: moodOf(s.state, last?.directive.stance ?? null),
     ended: s.state.ended,
+    endText: endTextOf(s),
     safety: s.safetyStop ? safetyNotice(s.safetyStop) : null,
     voice,
   };

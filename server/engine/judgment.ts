@@ -23,6 +23,9 @@ export const JudgmentSchema = z.object({
   swayedByPressure: z.boolean(),
   // 추가 필드: 상대가 지금 제시한 조건을 받아들여 대화를 매듭지으려는가 (예: "좋습니다, 4%로 하죠")
   acceptedOffer: z.boolean(),
+  // 추가 필드: 물러서거나 받아들이는 말이 섞였어도, 되묻거나 다시 부탁해서 대답을 기다리는가 (예: "그래도 조금이라도 안 될까요?")
+  // 이런 말이 있으면 대화를 자동으로 끝내지 않는다.
+  stillAsking: z.boolean(),
   // 추가 필드: 이번 발언에서 사용자가 요구한 결과 단계(outcome ladder 인덱스). 없으면 null.
   // 물러설 때 "그럼 3%라도"처럼 얼마나 내려갔는지 알기 위해 쓴다.
   requestedLevel: z.number().int().nullable(),
@@ -48,6 +51,7 @@ export function neutralJudgment(): Judgment {
     tooAggressive: false,
     swayedByPressure: false,
     acceptedOffer: false,
+    stillAsking: false,
     requestedLevel: null,
     risk: "none",
     quote: "",

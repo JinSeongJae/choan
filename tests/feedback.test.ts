@@ -7,7 +7,7 @@ import { findMoments, headlineOf, quadrantOf } from "../server/feedback/moments"
 import { scoreSession, SCORE_MAX } from "../server/feedback/score";
 import { eul, eun, ro } from "../shared/josa";
 import { buildReport, coachPrompts, type Coach } from "../server/feedback/report";
-import { initState, step } from "../server/engine/engine";
+import { closeNow, initState, step } from "../server/engine/engine";
 import { resolveRules } from "../server/engine/rules";
 import { getScenario } from "../server/scenarios/loader";
 import type { Session, TurnLog } from "../server/session/store";
@@ -33,6 +33,8 @@ function sessionFrom(turns: [string, Partial<Judgment>][], goalIndex = 0): Sessi
     });
     state = r.state;
   }
+  // 마칠지 묻는 데서 멈췄으면 '마치고 속마음 보기'를 누른 것으로 본다
+  if (log.at(-1)?.events.askClose) state = closeNow(state, salary);
   return {
     id: "t", key: "k", scenario: salary, personality: "rulebook", goalIndex, rules, state, history, log,
     busy: false, createdAt: 0, attempt: 1, rewoundFrom: null, pastAttempts: [], safetyStop: null, usage: emptyUsage(), speech: new Map(),
@@ -60,7 +62,7 @@ describe("밀린 순간 찾기 (코드, 결정적)", () => {
       [2, "retreat"],
     ]);
     expect(m[1]!.quote).toBe("그럼 어쩔 수 없죠");
-    expect(m[1]!.why).toContain("5%에서 0%로 스스로");
+    expect(m[1]!.why).toContain("5%까지 바랐는데, 요구를 스스로 거둬들였어요");
     expect(m[1]!.why).toContain("5%까지 양보할 수 있었어요");
   });
 
@@ -173,7 +175,7 @@ describe("피드백 보고서", () => {
   it("데모: 0% · 관계 0, 숨은 조건 공개(상한 5%, 조건 ✗✗✗, 속마음)", async () => {
     const s = sessionFrom([["그럼 어쩔 수 없죠", { retreated: true }]]);
     const r = await buildReport(s, okCoach);
-    expect(r.outcome).toMatchObject({ agreedLabel: "0%", goalMet: false, ended: "agreed" });
+    expect(r.outcome).toMatchObject({ agreedLabel: null, goalMet: false, ended: "no_deal", endText: "목표를 이루지 못하고 끝났어요" });
     expect(r.relationship).toMatchObject({ start: 0, end: 0 });
     expect(r.quadrant).toBe("lose_keep");
     expect(r.reveal.ceilingLabel).toBe("5%");
@@ -251,6 +253,8 @@ describe("API: 피드백은 대화가 끝난 뒤에만", () => {
     await request(a).post(`/api/sessions/${v.sessionId}/turns`).send({ text: "음 그렇군요" }).expect(200);
     await request(a).get(`/api/sessions/${v.sessionId}/feedback`).expect(409);
     await request(a).post(`/api/sessions/${v.sessionId}/turns`).send({ text: "그럼 어쩔 수 없죠" }).expect(200);
+    await request(a).get(`/api/sessions/${v.sessionId}/feedback`).expect(409);
+    await request(a).post(`/api/sessions/${v.sessionId}/end`).expect(200);
 
     const r1 = (await request(a).get(`/api/sessions/${v.sessionId}/feedback`).expect(200)).body as FeedbackReport;
     expect(r1.reveal.ceilingLabel).toBe("5%");

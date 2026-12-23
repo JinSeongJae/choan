@@ -21,7 +21,8 @@ export type Mood =
   | "broken" // 마음이 닫힘
   | "tired"; // 시간 초과
 
-export type PublicEnd = "agreed" | "broken" | "walked_out" | "turn_limit";
+/** no_deal: 얻은 것 없이 사용자가 끝냄 */
+export type PublicEnd = "agreed" | "no_deal" | "broken" | "walked_out" | "turn_limit";
 
 export interface PublicPersonality {
   id: string;
@@ -100,6 +101,8 @@ export interface SessionView {
   maxTurns: number;
   mood: Mood;
   ended: PublicEnd | null;
+  /** 끝났을 때 보여 줄 말. 끝나지 않았으면 null */
+  endText: string | null;
   /** 위험 신호로 연습을 멈췄으면 안내, 아니면 null */
   safety: SafetyNotice | null;
   /** 상대 대사를 음성으로 들을 수 있는가 (서버에 음성 키가 있을 때) */
@@ -117,8 +120,12 @@ export interface TurnResponse {
   maxTurns: number;
   mood: Mood;
   ended: PublicEnd | null;
+  /** 끝났을 때 보여 줄 말. 끝나지 않았으면 null */
+  endText: string | null;
   /** 위험 신호로 연습을 멈췄으면 안내, 아니면 null */
   safety: SafetyNotice | null;
+  /** 물러섰거나 낮춘 요구가 채워졌다: "여기서 마칠까요?"를 묻는다 */
+  askClose: boolean;
   /** 이미 처리한 턴을 다시 보냈을 때만: 그 턴에 실제로 전달된 내 말 (새 턴은 쓰지 않았다) */
   replayOf?: string;
 }

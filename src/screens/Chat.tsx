@@ -2,7 +2,7 @@ import { ArrowUp, CircleDot, Ellipsis, MessageCircle, Mic, Pause, Rewind, Square
 import { useEffect, useRef, useState } from "react";
 import type { ChatLine, Moment, Mood, PublicEnd, SessionView } from "../../shared/types";
 import { api } from "../api";
-import { END_TEXT, MOOD } from "../mood";
+import { MOOD } from "../mood";
 import type { SafetyNotice } from "../../shared/safety";
 import { SafetyPanel } from "./SafetyPanel";
 import { afterListening, PHASE_TEXT, SILENCE_MS, type CallPhase } from "../call";
@@ -33,6 +33,10 @@ export function Chat({
   const [maxTurns, setMaxTurns] = useState(initial.maxTurns);
   const [mood, setMood] = useState<Mood>(initial.mood);
   const [ended, setEnded] = useState<PublicEnd | null>(initial.ended);
+  const [endText, setEndText] = useState(initial.endText);
+  /** 물러선 뒤 "여기서 마칠까요?"를 묻는 중 */
+  const [askClose, setAskClose] = useState(false);
+  const [closing, setClosing] = useState(false);
   const [safety, setSafety] = useState<SafetyNotice | null>(initial.safety);
   const [draft, setDraft] = useState("");
   /** 장면 화면인지, 채팅 화면인지 */
@@ -75,8 +79,8 @@ export function Chat({
   }, [history, sending, vn, logOpen]);
 
   useEffect(() => {
-    if (!ended && !sending && !callRef.current) inputRef.current?.focus();
-  }, [ended, sending]);
+    if (!ended && !sending && !askClose && !callRef.current) inputRef.current?.focus();
+  }, [ended, sending, askClose]);
 
   // 입력칸 높이를 글 길이에 맞춘다 (최대 4줄)
   useEffect(() => {
@@ -199,7 +203,7 @@ export function Chat({
 
   async function send(spoken?: string) {
     const text = (spoken ?? draft).trim();
-    if (!text || sending || ended || safety) return;
+    if (!text || sending || closing || ended || safety) return;
     if (speech.listening) speech.stop();
     voice.stop();
     if (callRef.current) setPhase("thinking");
@@ -229,6 +233,9 @@ export function Chat({
       setMaxTurns(r.maxTurns);
       setMood(r.mood);
       setEnded(r.ended);
+      setEndText(r.endText);
+      // 고쳐 쓴 말이 입력창에 남아 있으면 그 말부터 보내게 둔다
+      setAskClose(r.askClose && said === text);
     } catch (e) {
       // 실패한 말은 되돌려서 다시 보낼 수 있게 한다
       setHistory((h) => h.slice(0, -1));
@@ -237,6 +244,23 @@ export function Chat({
       if (callRef.current) setPhase("paused");
     } finally {
       setSending(false);
+    }
+  }
+
+  /** 사용자가 직접 대화를 끝내고 결과로 간다 */
+  async function finish() {
+    if (sending || closing) return;
+    if (callRef.current) endCall();
+    if (speech.listening) speech.stop();
+    voice.stop();
+    setClosing(true);
+    setError(null);
+    try {
+      await api.end(initial.sessionId);
+      onFinished();
+    } catch (e) {
+      setError((e as Error).message);
+      setClosing(false);
     }
   }
 
@@ -308,6 +332,9 @@ export function Chat({
                     },
                   },
                 ]),
+            ...(turn > 0 && !ended && !safety && !sending && !closing
+              ? [{ label: "대화 끝내고 속마음 보기", run: () => void finish() }]
+              : []),
             { label: "그만하고 처음으로", run: onRestart },
           ]}
         />
@@ -418,13 +445,30 @@ export function Chat({
         <div className="ended" role="status">
           <p>
             <span aria-hidden="true">{m.icon} </span>
-            {END_TEXT[ended]}
+            {endText}
           </p>
           <button type="button" className="primary wide" onClick={onFinished} autoFocus>
             결과와 숨은 조건 보기
           </button>
           <button type="button" className="text-button" onClick={onRestart}>
             처음으로
+          </button>
+        </div>
+      ) : askClose ? (
+        <div className="ended" role="group" aria-labelledby="ask-close">
+          <p id="ask-close" role="status">
+            여기서 마칠까요?
+          </p>
+          {error && (
+            <p role="alert" className="error">
+              {error}
+            </p>
+          )}
+          <button type="button" className="primary wide" disabled={closing} onClick={() => void finish()}>
+            마치고 속마음 보기
+          </button>
+          <button type="button" className="secondary wide" disabled={closing} onClick={() => setAskClose(false)}>
+            더 이야기하기
           </button>
         </div>
       ) : (
@@ -476,13 +520,13 @@ export function Chat({
               placeholder={`${scenario.counterpartRole}에게 할 말`}
               onChange={(e) => setDraft(e.target.value)}
               onKeyDown={onKeyDown}
-              disabled={sending}
+              disabled={sending || closing}
               aria-describedby="utterance-help"
             />
             <button
               type="submit"
               className="send-button"
-              disabled={sending || !draft.trim()}
+              disabled={sending || closing || !draft.trim()}
               aria-label={sending ? "기다리는 중" : "보내기"}
               title="보내기"
             >
@@ -498,6 +542,11 @@ export function Chat({
               </span>
             )}
           </p>
+          {turn > 0 && (
+            <button type="button" className="text-button wide end-talk" disabled={sending || closing} onClick={() => void finish()}>
+              대화 끝내고 속마음 보기
+            </button>
+          )}
         </form>
       )}
     </section>

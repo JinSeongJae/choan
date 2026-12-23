@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { initState, runTurns, step, type EngineState } from "../server/engine/engine";
+import { closeNow, initState, runTurns, step, type EngineState } from "../server/engine/engine";
 import { neutralJudgment, type Judgment } from "../server/engine/judgment";
 import { resolveRules } from "../server/engine/rules";
 import { getScenario } from "../server/scenarios/loader";
@@ -10,13 +10,14 @@ const j = (over: Partial<Judgment> = {}): Judgment => ({ ...neutralJudgment(), .
 const start = (): EngineState => initState(salary, 5);
 
 describe("규칙 엔진 - 발표 데모 기준", () => {
-  it("첫 거절에 바로 물러서면 0%로 끝난다", () => {
+  it("첫 거절에 물러서면 끝내지 않고 마칠지 묻고, 마치면 0%에 합의 없음이다", () => {
     const [r] = runTurns(start(), [j({ retreated: true, quote: "그럼 어쩔 수 없죠" })], salary, rules);
-    expect(r!.state.ended).toBe("agreed");
-    expect(r!.state.offerLevel).toBe(0);
+    expect(r!.state.ended).toBeNull();
+    expect(r!.events.askClose).toBe(true);
+    expect(closeNow(r!.state, salary)).toMatchObject({ offerLevel: 0, ended: "no_deal" });
     expect(salary.outcomeLadder[r!.state.offerLevel]).toBe("0%");
     expect(r!.state.relationship).toBe(0);
-    expect(r!.directive.endConversation).toBe(true);
+    expect(r!.directive.endConversation).toBe(false);
     expect(r!.events.anchorDropped).toBe(true);
   });
 
@@ -73,7 +74,7 @@ describe("규칙 엔진 - 발표 데모 기준", () => {
     const first = runTurns(start(), [j(), j({ retreated: true })], salary, rules);
     const snapshotBeforeTurn2 = first[0]!.state; // 2턴 직전 상태
     expect(first.at(-1)!.state.offerLevel).toBe(0);
-    expect(first.at(-1)!.state.ended).toBe("agreed");
+    expect(first.at(-1)!.events.askClose).toBe(true);
 
     const retry = runTurns(
       snapshotBeforeTurn2,
@@ -112,8 +113,9 @@ describe("규칙 엔진 - 세부 규칙", () => {
 
   it("압박에 휩쓸리면 물러선 것과 같다", () => {
     const r = step(start(), j({ swayedByPressure: true }), salary, rules);
-    expect(r.state.userAnchor).toBe(0);
-    expect(r.state.ended).toBe("agreed");
+    expect(r.events.anchorDropped).toBe(true);
+    expect(r.events.askClose).toBe(true);
+    expect(r.state.ended).toBeNull();
   });
 
   it("'그럼 3%라도'처럼 낮춰 요구하면 그 단계까지만 받을 수 있다", () => {
@@ -128,7 +130,9 @@ describe("규칙 엔진 - 세부 규칙", () => {
     );
     expect(results[0]!.state.userAnchor).toBe(3);
     expect(results.at(-1)!.state.offerLevel).toBe(3);
-    expect(results.at(-1)!.state.ended).toBe("agreed");
+    // 낮춘 요구가 채워졌을 뿐 목표(5%)는 아니니, 끝내지 않고 묻는다
+    expect(results.at(-1)!.state.ended).toBeNull();
+    expect(results.at(-1)!.events.askClose).toBe(true);
   });
 
   it("제안을 받아들이면 지금 제안 수준에서 합의로 끝난다", () => {
@@ -218,8 +222,8 @@ describe("규칙 엔진 - 세부 규칙", () => {
   });
 
   it("끝난 대화에 턴을 넣으면 예외", () => {
-    const r = step(start(), j({ retreated: true }), salary, rules);
-    expect(() => step(r.state, j(), salary, rules)).toThrow();
+    const r = closeNow(start(), salary);
+    expect(() => step(r, j(), salary, rules)).toThrow();
   });
 
   it("연기 지시서에 숨은 조건이 '말하면 안 되는 것'으로 들어간다", () => {
@@ -305,5 +309,54 @@ describe("규칙 엔진 - 감정형 대화 (명절)", () => {
     expect(r!.state.pendingGain).toBe(0);
     const [e] = runTurns(start(), [j({ emotionalOnly: true, triggersMet: ["performance_evidence"] })], salary, rules);
     expect(e!.state.offerLevel).toBe(0);
+  });
+});
+
+describe("끝내는 기준 (사용자 피드백: 되물었는데 합의로 끝났다)", () => {
+  const lecture = resolveRules(salary.rules, "lecture");
+  const all = ["performance_evidence", "market_rate", "alternative_proposal"];
+
+  it("'어쩔 수 없네요. 그래도 조금이라도 안 될까요?'는 끝나지도, 마칠지 묻지도 않는다", () => {
+    const again = j({ retreated: true, swayedByPressure: true, stillAsking: true });
+    const results = runTurns(start(), [j(), again, j(), j()], salary, lecture);
+    expect(results).toHaveLength(4);
+    expect(results.map((r) => r.state.ended)).toEqual([null, null, null, null]);
+    expect(results[1]!.events).toMatchObject({ anchorDropped: true, askClose: false });
+  });
+
+  it("물러선 뒤에도 근거를 대면 다시 목표까지 갈 수 있다", () => {
+    const results = runTurns(start(), [j({ retreated: true }), j({ triggersMet: all, evidence: true, faceSaving: true }), j({ faceSaving: true }), j({ faceSaving: true })], salary, rules);
+    expect(results.at(-1)!.state).toMatchObject({ offerLevel: 5, ended: "agreed" });
+  });
+
+  it("낮췄던 요구를 다시 올리면 목표까지만 올라간다", () => {
+    const results = runTurns(start(), [j({ retreated: true, requestedLevel: 2, stillAsking: true }), j({ requestedLevel: 9 })], salary, rules);
+    expect(results.map((r) => r.state.userAnchor)).toEqual([2, 5]);
+  });
+
+  it("받아들이면서 되물으면 끝내지 않고 묻는다", () => {
+    const r = step(start(), j({ acceptedOffer: true, stillAsking: true }), salary, rules);
+    expect(r.state.ended).toBeNull();
+    expect(r.events).toMatchObject({ accepted: false, askClose: true });
+  });
+
+  it("얻은 것이 없으면 '알겠습니다, 그렇게 할게요'도 끝내지 않고 묻는다", () => {
+    for (const over of [{ acceptedOffer: true }, { acceptedOffer: true, retreated: true, swayedByPressure: true }]) {
+      const r = step(start(), j(over), salary, rules);
+      expect(r.state.ended).toBeNull();
+      expect(r.events).toMatchObject({ accepted: false, askClose: true, anchorDropped: true });
+    }
+  });
+
+  it("끝나지 않은 턴에는 결론을 못 박지 말라고 지시한다", () => {
+    expect(step(start(), j(), salary, rules).directive.actingNotes.join()).toContain("최종 결정");
+    const done = j({ triggersMet: ["performance_evidence"], acceptedOffer: true });
+    expect(step(start(), done, salary, rules).directive.actingNotes.join()).not.toContain("최종 결정");
+  });
+
+  it("직접 끝내면 얻어 낸 제안이 있을 때만 합의다", () => {
+    const got = step(start(), j({ triggersMet: ["performance_evidence"] }), salary, rules).state;
+    expect(closeNow(got, salary)).toMatchObject({ offerLevel: 1, ended: "agreed" });
+    expect(closeNow(start(), salary).ended).toBe("no_deal");
   });
 });
