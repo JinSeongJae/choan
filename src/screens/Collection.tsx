@@ -8,6 +8,7 @@ import { loadCollection } from "../collection";
 import { clearedStage } from "../progress";
 import { Habits } from "./Habits";
 import { useAccount } from "../account";
+import { LoadFailed } from "./LoadFailed";
 
 /** 속마음 도감: 상황 × 상대 성격마다 카드 한 장. 대화를 끝내야 열린다 */
 export function Collection({ onPractice }: { onPractice: () => void }) {
@@ -17,21 +18,21 @@ export function Collection({ onPractice }: { onPractice: () => void }) {
   const account = useAccount();
   const headingRef = useRef<HTMLHeadingElement>(null);
 
-  useEffect(() => {
+  function load() {
+    setError(null);
     api
       .scenarios()
       .then(setScenarios)
       .catch((e: Error) => setError(e.message));
-  }, []);
+  }
+  useEffect(load, []);
   useEffect(() => {
     if (scenarios) headingRef.current?.focus();
   }, [scenarios]);
 
   if (!scenarios) {
     return error ? (
-      <p role="alert" className="error">
-        {error}
-      </p>
+      <LoadFailed message={error} onRetry={load} />
     ) : (
       <p aria-busy="true" className="loading">
         도감을 불러오는 중…

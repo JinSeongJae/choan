@@ -28,8 +28,12 @@ export interface AccountState {
   admin: boolean;
   /** 저장 중 */
   busy: boolean;
+  /** 구글 로그인 창이 떠 있는 중 (버튼을 두 번 누르지 못하게) */
+  signingIn: boolean;
   /** 사용자에게 보여 줄 마지막 오류 */
   error: string | null;
+  /** 결과를 계정에 저장하지 못한 이유 (결과 화면에 보여 준다). 다음에 저장되면 null */
+  saveError: string | null;
   /** 기록이 계정과 합쳐질 때마다 늘어난다 (화면이 기록을 다시 읽게) */
   recordsVersion: number;
 }
@@ -41,7 +45,9 @@ let state: AccountState = {
   email: null,
   admin: false,
   busy: false,
+  signingIn: false,
   error: null,
+  saveError: null,
   recordsVersion: 0,
 };
 const listeners = new Set<() => void>();
@@ -90,7 +96,7 @@ function clearLocal() {
   storeLocal({ progress: {}, collection: {} });
   clearNotes();
   clearScores();
-  set({ recordsVersion: state.recordsVersion + 1 });
+  set({ recordsVersion: state.recordsVersion + 1, saveError: null });
 }
 
 function message(e: unknown): string {
@@ -141,7 +147,7 @@ async function syncWith(user: User) {
   if (fb?.auth.currentUser?.uid !== user.uid) return;
   // 저장하는 동안 브라우저에 새로 생긴 기록을 덮지 않도록 한 번 더 합친다
   storeLocal(mergeRecords(merged, localRecords()));
-  set({ recordsVersion: state.recordsVersion + 1 });
+  set({ recordsVersion: state.recordsVersion + 1, saveError: null });
 }
 
 /** 지워졌거나 지우는 중(잠긴) 계정으로 새 토큰을 받으려 할 때 나오는 오류 */
@@ -305,10 +311,16 @@ async function upgradeGuest(guest: User, provider: InstanceType<AuthMod["GoogleA
   forgetGuest();
 }
 
+/** 로그인 창이 가려지거나 닫힌 것을 알아채지 못해도, 이 시간이 지나면 버튼을 다시 누를 수 있다 */
+const POPUP_LOCK_MS = 15_000;
+let signInNo = 0;
+
 /** 구글 로그인 (버튼을 누를 때 바로 불러야 팝업이 막히지 않는다) */
 export async function signIn() {
-  if (!fb) return;
-  set({ error: null });
+  if (!fb || state.signingIn) return;
+  const mine = ++signInNo;
+  set({ error: null, signingIn: true });
+  const timer = setTimeout(() => mine === signInNo && set({ signingIn: false }), POPUP_LOCK_MS);
   try {
     const provider = new fb.A.GoogleAuthProvider();
     provider.setCustomParameters({ prompt: "select_account" });
@@ -317,11 +329,15 @@ export async function signIn() {
     else await fb.A.signInWithPopup(fb.auth, provider);
     // 이후는 onAuthStateChanged가 기록을 합친다
   } catch (e) {
-    set({ error: message(e) });
+    // 창을 새로 띄우면서 취소된 앞의 로그인은 알리지 않는다
+    if (mine === signInNo) set({ error: message(e) });
+  } finally {
+    clearTimeout(timer);
+    if (mine === signInNo) set({ signingIn: false });
   }
 }
 
-/** 로그아웃하기 전에 마지막 저장을 기다리는 시간 */
+/** 계정에 저장되기를 기다리는 시간 */
 const SAVE_WAIT_MS = 12_000;
 
 /**
@@ -357,9 +373,20 @@ export function saveToAccount() {
   const user = fb?.auth.currentUser;
   if (!user) return;
   set({ busy: true, error: null });
-  syncWith(user)
-    .catch((e: unknown) => set({ error: message(e) }))
-    .finally(() => set({ busy: false }));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject({ code: "unavailable" }), SAVE_WAIT_MS);
+  });
+  // 늦게라도 저장되면 syncWith가 saveError를 지운다
+  Promise.race([syncWith(user), late])
+    .catch((e: unknown) => {
+      // 그 사이 로그아웃했거나 계정이 바뀌었으면 알리지 않는다
+      if (fb?.auth.currentUser?.uid === user.uid) set({ error: message(e), saveError: message(e) });
+    })
+    .finally(() => {
+      clearTimeout(timer);
+      set({ busy: false });
+    });
 }
 
 /**

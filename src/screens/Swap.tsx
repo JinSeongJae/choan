@@ -52,7 +52,7 @@ export function Swap({
       setPending(text);
       setDraft("");
       try {
-        setView(await api.swapTurn(session.sessionId, text));
+        setView(await api.swapTurn(session.sessionId, text, (view?.turn ?? 0) + 1));
       } catch (e) {
         setDraft(text);
         throw e;

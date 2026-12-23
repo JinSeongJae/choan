@@ -46,7 +46,7 @@ export function App() {
   }
 
   async function retry(session: SessionView, moment: Moment) {
-    const view = await api.rewind(session.sessionId, moment.turn);
+    const view = await api.rewind(session.sessionId, moment.turn, session.attempt);
     setScreen({ name: "chat", session: view, hint: moment });
   }
 

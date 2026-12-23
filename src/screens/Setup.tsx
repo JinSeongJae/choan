@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PublicScenario, SessionView } from "../../shared/types";
 import { api } from "../api";
 import { CustomForm } from "./CustomForm";
+import { LoadFailed } from "./LoadFailed";
 import { PolicyLinks } from "./PolicyLinks";
 import { eul, eun } from "../../shared/josa";
 import { isLocked } from "../progress";
@@ -34,7 +35,8 @@ export function Setup({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
 
-  useEffect(() => {
+  function load() {
+    setError(null);
     api
       .scenarios()
       .then((list) => {
@@ -43,7 +45,8 @@ export function Setup({
         if (picked) choose(picked);
       })
       .catch((e: Error) => setError(e.message));
-  }, []);
+  }
+  useEffect(load, []);
 
   // 단계가 바뀌면 제목으로 초점을 옮겨, 화면 읽기 프로그램이 새 질문을 읽게 한다
   useEffect(() => {
@@ -80,9 +83,7 @@ export function Setup({
 
   if (!scenarios) {
     return error ? (
-      <p role="alert" className="error">
-        {error}
-      </p>
+      <LoadFailed message={error} onRetry={load} />
     ) : (
       <p aria-busy="true" className="loading">
         상황을 불러오는 중…

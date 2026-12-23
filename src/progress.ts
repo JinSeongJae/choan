@@ -3,6 +3,7 @@
 
 import type { PublicGoal } from "../shared/types";
 import { parseProgress, type Progress } from "../shared/records";
+import { saveLocal } from "./storage";
 
 const KEY = "ttr.progress.v1";
 
@@ -16,11 +17,7 @@ export function loadProgress(): Progress {
 }
 
 export function storeProgress(p: Progress) {
-  try {
-    localStorage.setItem(KEY, JSON.stringify(p));
-  } catch {
-    // 저장에 실패해도 이번 화면에서는 그대로 보여 준다
-  }
+  saveLocal(KEY, p);
 }
 
 /** 이 상황에서 달성한 가장 높은 단계 (없으면 0) */

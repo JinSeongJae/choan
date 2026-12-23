@@ -208,14 +208,20 @@ export function Chat({
     setHistory((h) => [...h, { speaker: "user", text }]);
     setDraft("");
     try {
-      const r = await api.turn(initial.sessionId, text);
+      const r = await api.turn(initial.sessionId, text, turn + 1);
       if (r.safety) {
         endCall();
         setSafety(r.safety);
         return;
       }
       const reply = r.reply ?? "";
-      setHistory((h) => [...h, { speaker: "counterpart", text: reply }]);
+      // 응답만 끊겼던 턴이면 서버에 실제로 전달된 말로 맞추고, 고쳐 쓴 말은 입력창에 돌려준다
+      const said = r.replayOf ?? text;
+      setHistory((h) => [...h.slice(0, -1), { speaker: "user", text: said }, { speaker: "counterpart", text: reply }]);
+      if (said !== text) {
+        if (!callRef.current && !r.ended) setDraft(text);
+        setError("앞서 보낸 말이 이미 전달돼 있었어요. 그 대답부터 보여 드릴게요.");
+      }
       // k턴의 대답은 대화 기록의 2k번째 (0번은 첫 대사)
       if (callRef.current) void speakThenListen(r.turn * 2, r.ended !== null);
       else void voice.play(r.turn * 2);

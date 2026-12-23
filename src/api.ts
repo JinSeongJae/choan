@@ -23,21 +23,47 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(path: string, init?: RequestInit): Promise<T> {
-  let res: Response;
+/** 기다리는 시간. 서버가 AI를 기다리는 시간(server/llm/provider.ts)보다 길게 잡아, 서버의 안내가 먼저 오게 한다 */
+export const TIMEOUT_MS = {
+  /** 자고 있던 서버가 깨어나는 시간까지 */
+  normal: 60_000,
+  /** 판정 25초 + 대사 25초씩 최대 두 번, 결과 만들기 60초 */
+  ai: 100_000,
+  /** 60초짜리 생성을 최대 두 번 */
+  custom: 150_000,
+} as const;
+
+async function call<T>(path: string, init?: RequestInit, timeoutMs: number = TIMEOUT_MS.normal): Promise<T> {
+  const stop = new AbortController();
+  const timer = setTimeout(() => stop.abort(), timeoutMs);
+  const lost = () =>
+    new ApiError(
+      0,
+      stop.signal.aborted
+        ? "응답이 너무 오래 걸려요. 잠시 후 다시 시도해 주세요"
+        : "서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요",
+    );
   try {
-    res = await fetch(`/api${path}`, {
-      ...init,
-      headers: { "Content-Type": "application/json", ...init?.headers },
-    });
-  } catch {
-    throw new ApiError(0, "서버에 연결하지 못했습니다. 인터넷 연결을 확인해 주세요");
+    let res: Response;
+    try {
+      res = await fetch(`/api${path}`, {
+        ...init,
+        headers: { "Content-Type": "application/json", ...init?.headers },
+        signal: stop.signal,
+      });
+    } catch {
+      throw lost();
+    }
+    const body = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new ApiError(res.status, (body as { error?: string } | null)?.error ?? "오류가 났습니다");
+    }
+    // 본문을 받다가 끊긴 응답을 성공으로 넘기지 않는다 (이 API의 성공 응답에는 언제나 본문이 있다)
+    if (body === null) throw lost();
+    return body as T;
+  } finally {
+    clearTimeout(timer);
   }
-  const body = await res.json().catch(() => null);
-  if (!res.ok) {
-    throw new ApiError(res.status, (body as { error?: string } | null)?.error ?? "오류가 났습니다");
-  }
-  return body as T;
 }
 
 const bearer = (token: string) => ({ Authorization: `Bearer ${token}` });
@@ -49,8 +75,8 @@ export const sessionHeaders = (id: string): Record<string, string> => {
   const key = sessionKeys.get(id);
   return key ? { [SESSION_KEY_HEADER]: key } : {};
 };
-const inSession = <T>(id: string, path: string, init?: RequestInit) =>
-  call<T>(`/sessions/${id}${path}`, { ...init, headers: { ...sessionHeaders(id), ...init?.headers } });
+const inSession = <T>(id: string, path: string, init?: RequestInit, timeoutMs?: number) =>
+  call<T>(`/sessions/${id}${path}`, { ...init, headers: { ...sessionHeaders(id), ...init?.headers } }, timeoutMs);
 
 export const api = {
   admin: {
@@ -65,7 +91,7 @@ export const api = {
   visit: () => call<{ ok: true }>("/visit", { method: "POST" }),
   scenarios: () => call<PublicScenario[]>("/scenarios"),
   customScenario: (req: CustomScenarioRequest) =>
-    call<CustomScenarioResponse>("/custom-scenarios", { method: "POST", body: JSON.stringify(req) }),
+    call<CustomScenarioResponse>("/custom-scenarios", { method: "POST", body: JSON.stringify(req) }, TIMEOUT_MS.custom),
   start: async (req: StartSessionRequest) => {
     const { sessionKey, ...view } = await call<SessionView & { sessionKey: string }>("/sessions", {
       method: "POST",
@@ -75,14 +101,16 @@ export const api = {
     return view as SessionView;
   },
   session: (id: string) => inSession<SessionView>(id, ""),
-  rewind: (id: string, turn: number) =>
-    inSession<SessionView>(id, "/rewind", { method: "POST", body: JSON.stringify({ turn }) }),
-  feedback: (id: string) => inSession<FeedbackReport>(id, "/feedback"),
+  /** attempt: 지금 보고 있는 시도 번호. 응답만 끊겨서 다시 눌러도 되감은 화면을 다시 받는다 */
+  rewind: (id: string, turn: number, attempt: number) =>
+    inSession<SessionView>(id, "/rewind", { method: "POST", body: JSON.stringify({ turn, attempt }) }),
+  feedback: (id: string) => inSession<FeedbackReport>(id, "/feedback", undefined, TIMEOUT_MS.ai),
   callStarted: (id: string) => inSession<{ ok: true }>(id, "/call", { method: "POST" }),
-  swapStart: (id: string) => inSession<SwapView>(id, "/swap", { method: "POST" }),
-  swapTurn: (id: string, text: string) =>
-    inSession<SwapView>(id, "/swap/turns", { method: "POST", body: JSON.stringify({ text }) }),
-  swapReflection: (id: string) => inSession<SwapReflection>(id, "/swap/reflection", { method: "POST" }),
-  turn: (id: string, text: string) =>
-    inSession<TurnResponse>(id, "/turns", { method: "POST", body: JSON.stringify({ text }) }),
+  swapStart: (id: string) => inSession<SwapView>(id, "/swap", { method: "POST" }, TIMEOUT_MS.ai),
+  /** turn: 이 말이 몇 번째 턴인지. 응답만 끊겨서 다시 보내도 서버가 턴을 두 번 쓰지 않는다 */
+  swapTurn: (id: string, text: string, turn: number) =>
+    inSession<SwapView>(id, "/swap/turns", { method: "POST", body: JSON.stringify({ text, turn }) }, TIMEOUT_MS.ai),
+  swapReflection: (id: string) => inSession<SwapReflection>(id, "/swap/reflection", { method: "POST" }, TIMEOUT_MS.ai),
+  turn: (id: string, text: string, turn: number) =>
+    inSession<TurnResponse>(id, "/turns", { method: "POST", body: JSON.stringify({ text, turn }) }, TIMEOUT_MS.ai),
 };

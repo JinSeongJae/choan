@@ -58,8 +58,8 @@ export function Account({ onDone, onAdmin }: { onDone: () => void; onAdmin: () =
           </dl>
           <p className="muted">로그인하지 않아도 모든 연습을 할 수 있어요. 만 18세 이상만 이용할 수 있어요.</p>
           <p className="muted">대화 내용(내가 한 말)은 저장하지 않아요. 지금 이 브라우저의 기록은 로그인하면 계정으로 합쳐져요.</p>
-          <button type="button" className="primary" onClick={() => void signIn()} disabled={acc.busy}>
-            구글로 로그인
+          <button type="button" className="primary" onClick={() => void signIn()} disabled={acc.busy || acc.signingIn}>
+            {acc.signingIn ? "로그인 창을 확인해 주세요…" : "구글로 로그인"}
           </button>
         </div>
       )}

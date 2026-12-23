@@ -74,9 +74,15 @@ const StartBody = z.object({
 
 const TurnBody = z.object({
   text: z.string().trim().min(1, "할 말을 입력해 주세요").max(MAX_UTTERANCE, `${MAX_UTTERANCE}자 이내로 입력해 주세요`),
+  /** 이 말이 몇 번째 턴인지. 이미 처리한 턴이면 다시 처리하지 않고 그때의 대답을 준다 (응답만 끊긴 경우) */
+  turn: z.number().int().min(1).optional(),
 });
 
-const RewindBody = z.object({ turn: z.number().int().min(1) });
+const RewindBody = z.object({
+  turn: z.number().int().min(1),
+  /** 브라우저가 보고 있는 시도 번호. 서버가 한 번 앞서 있으면 되감기의 응답만 끊긴 것이다 */
+  attempt: z.number().int().min(1).optional(),
+});
 
 const field = (label: string, max: number) =>
   z
@@ -261,13 +267,42 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     res.json(view(s));
   });
 
+  const stopped = (s: Session, category: SafetyCategory): TurnResponse => ({
+    reply: null,
+    turn: s.state.turn,
+    maxTurns: s.rules.maxTurns,
+    mood: "neutral",
+    ended: null,
+    safety: safetyNotice(category),
+  });
+
   app.post("/api/sessions/:id/turns", limit("turn"), async (req, res) => {
     const s = sessionOf(req);
     if (!s) throw new HttpError(404, "대화를 찾을 수 없습니다. 처음부터 다시 시작해 주세요");
+    const body = TurnBody.safeParse(req.body);
+    const asked = body.data?.turn;
+    // 응답만 끊긴 턴을 다시 보냈다: 턴을 더 쓰지 않고 그때의 대답(또는 안전 안내)을 다시 준다
+    const done = asked === undefined ? undefined : s.log.find((l) => l.turn === asked);
+    if (done) {
+      const again: TurnResponse = {
+        reply: done.reply,
+        turn: done.turn,
+        maxTurns: s.rules.maxTurns,
+        mood: moodOf(done.after, done.directive.stance),
+        ended: done.after.ended,
+        safety: null,
+        replayOf: done.userText,
+      };
+      res.json(again);
+      return;
+    }
+    if (s.safetyStop && asked !== undefined) {
+      res.json(stopped(s, s.safetyStop));
+      return;
+    }
     if (s.safetyStop) throw new HttpError(409, "안전 안내로 연습이 멈춘 대화입니다");
     if (s.state.ended) throw new HttpError(409, "이미 끝난 대화입니다");
     if (s.busy) throw new HttpError(409, "앞의 말에 대한 대답을 기다리는 중입니다");
-    const body = TurnBody.safeParse(req.body);
     if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "입력이 올바르지 않습니다");
     const text = body.data.text;
 
@@ -275,14 +310,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     const stop = (category: SafetyCategory): TurnResponse => {
       s.safetyStop = category;
       console.warn(`[safety] 연습 중단: ${category}`);
-      return {
-        reply: null,
-        turn: s.state.turn,
-        maxTurns: s.rules.maxTurns,
-        mood: "neutral",
-        ended: null,
-        safety: safetyNotice(category),
-      };
+      return stopped(s, category);
     };
 
     // 1) 분명한 위험 표현은 LLM을 부르지 않고 바로 멈춘다
@@ -382,6 +410,12 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     if (s.safetyStop) throw new HttpError(409, "안전 안내로 연습이 멈춘 대화입니다");
     const body = RewindBody.safeParse(req.body);
     if (!body.success) throw new HttpError(400, "되감을 턴이 올바르지 않습니다");
+    // 이미 되감았는데 응답만 끊겼다 (아직 새로 말하지 않은 상태): 다시 되감지 않고 그 화면을 다시 준다
+    if (body.data.attempt === s.attempt - 1 && s.rewoundFrom !== null && s.state.turn === s.rewoundFrom - 1) {
+      if (body.data.turn !== s.rewoundFrom) throw new HttpError(409, `이미 ${s.rewoundFrom}턴 직전으로 되감았어요. ${s.rewoundFrom}턴에서 다시 하기를 눌러 주세요`);
+      res.json(view(s));
+      return;
+    }
     try {
       rewind(s, body.data.turn);
     } catch (e) {
@@ -443,10 +477,16 @@ export function createApp(partial: Partial<AppDeps> = {}) {
 
   app.post("/api/sessions/:id/swap/turns", limit("turn"), async (req, res) => {
     const s = finished(req);
+    const body = TurnBody.safeParse(req.body);
+    const asked = body.data?.turn;
+    // 응답만 끊긴 턴을 다시 보냈다: 턴을 더 쓰지 않고 지금 상태를 다시 준다
+    if (asked !== undefined && s.swap && (s.swap.safetyStop || asked <= s.swap.turn)) {
+      res.json(swapView(s, s.swap));
+      return;
+    }
     const w = swapOf(s);
     if (w.ended) throw new HttpError(409, "이미 끝난 대화입니다");
     if (w.busy) throw new HttpError(409, "앞의 말에 대한 대답을 기다리는 중입니다");
-    const body = TurnBody.safeParse(req.body);
     if (!body.success) throw new HttpError(400, body.error.issues[0]?.message ?? "입력이 올바르지 않습니다");
     const text = body.data.text;
     const stop = (category: SafetyCategory) => {
@@ -544,6 +584,10 @@ export function createApp(partial: Partial<AppDeps> = {}) {
   app.use((err: unknown, _req: Request, res: Response<ApiErrorBody>, _next: NextFunction) => {
     if (err instanceof HttpError) {
       res.status(err.status).json({ error: err.message });
+      return;
+    }
+    if ((err as { type?: string } | null)?.type === "entity.too.large") {
+      res.status(413).json({ error: "내용이 너무 길어요. 줄여서 다시 보내 주세요" });
       return;
     }
     if (err instanceof SyntaxError) {

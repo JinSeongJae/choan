@@ -7,9 +7,10 @@ import { eul, eun, ro } from "../../shared/josa";
 import { markCleared } from "../progress";
 import { saveReport } from "../collection";
 import { saveNote } from "../habits";
+import { localSaveFailed } from "../storage";
 import type { CardChange } from "../../shared/collection";
 import { playEffect, playSting, stingFor } from "../music";
-import { saveToAccount } from "../account";
+import { saveToAccount, useAccount } from "../account";
 import { recordScore, type ScoreRecord } from "../scores";
 
 const TONE_ICON: Record<FeedbackReport["headlineTone"], string> = {
@@ -228,6 +229,7 @@ export function Result({
   onOpenCollection: () => void;
   onSwap: (report: FeedbackReport) => void;
 }) {
+  const account = useAccount();
   const [report, setReport] = useState<FeedbackReport | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [retrying, setRetrying] = useState<number | null>(null);
@@ -324,6 +326,25 @@ export function Result({
           <p className="subhead">{report.quadrantText}</p>
         )}
       </header>
+
+      {localSaveFailed() && (
+        <div role="alert" className="card save-failed">
+          <p>
+            <b>이 브라우저에 기록을 남기지 못했어요.</b> 이번 점수와 새로 열린 단계, 카드가 사라질 수 있어요. 시크릿 모드인지, 저장 공간이 막혀 있는지 확인해 주세요.
+          </p>
+        </div>
+      )}
+
+      {account.saveError && (
+        <div role="alert" className="card save-failed">
+          <p>
+            <b>기록을 계정에 저장하지 못했어요.</b> {account.saveError}
+          </p>
+          <button type="button" className="secondary" onClick={saveToAccount} disabled={account.busy}>
+            {account.busy ? "저장하는 중…" : "다시 저장"}
+          </button>
+        </div>
+      )}
 
       <ScoreCard score={report.score} prev={prevScore} attempts={report.attempts} />
 

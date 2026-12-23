@@ -1,5 +1,7 @@
 // 채점표 기록 (브라우저에만 저장). 상황·목표마다 지난번 점수와 최고 점수만 남긴다. 대화 내용은 저장하지 않는다.
 
+import { saveLocal } from "./storage";
+
 // v2: 채점 항목을 결과·관계·명확성·자신감으로 바꾸며 점수 체계가 달라져, 예전(v1) 기록과는 비교하지 않는다
 const KEY = "ttr.scores.v2";
 const OLD_KEYS = ["ttr.scores.v1"];
@@ -38,10 +40,6 @@ export function recordScore(scenarioId: string, goalIndex: number, score: number
   const k = keyOf(scenarioId, goalIndex);
   const before = all[k] ?? null;
   all[k] = { last: score, best: Math.max(score, before?.best ?? 0) };
-  try {
-    localStorage.setItem(KEY, JSON.stringify(all));
-  } catch {
-    // 저장하지 못해도 이번 화면은 그대로 보여 준다
-  }
+  saveLocal(KEY, all);
   return before;
 }

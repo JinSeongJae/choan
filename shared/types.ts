@@ -119,6 +119,8 @@ export interface TurnResponse {
   ended: PublicEnd | null;
   /** 위험 신호로 연습을 멈췄으면 안내, 아니면 null */
   safety: SafetyNotice | null;
+  /** 이미 처리한 턴을 다시 보냈을 때만: 그 턴에 실제로 전달된 내 말 (새 턴은 쓰지 않았다) */
+  replayOf?: string;
 }
 
 // ---------------------------------------------------------------- 피드백 (대화가 끝난 뒤에만 나간다)
