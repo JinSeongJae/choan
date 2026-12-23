@@ -1422,68 +1422,48 @@ body {
   font-size: 1rem;
   text-wrap: balance;
 }
-/* 폰: 고지 문구까지 첫 화면에 들어오게 그림과 여백을 줄인다 */
+/* 폰: 한 번에 하나만 보이게 그림 · 제목 · 설명 · 버튼 · 고지만 남긴다.
+   이름은 헤더에 있고, 대화 예시는 아래 소개에, 상황은 다음 화면에 나온다 */
 @media (max-width: 959px) {
   .hero-slide {
     padding-top: 12px;
     padding-bottom: 20px;
   }
+  .hero-slide .lockup,
+  .hero-slide .chat-preview,
+  .hero-slide .quick {
+    display: none;
+  }
   .hero-visual > .hero-figure:has(.counterpart-scene) {
-    flex: none;
-    height: clamp(96px, 15.5svh, 240px);
+    height: clamp(150px, 28svh, 300px);
     aspect-ratio: auto;
     margin-bottom: 0;
   }
   .hero-figure .scene img {
-    object-position: 50% 3%;
+    object-position: 50% 12%;
   }
-  .hero-slide .scroll-hint {
-    margin-top: 12px;
+  .hero-slide h2 {
+    margin: 26px 0 12px;
+  }
+  .hero-slide .lead {
+    margin-bottom: 26px;
+  }
+  .hero-slide .terms {
+    margin-top: 16px;
+    font-size: min(0.85rem, 3.45vw);
+    white-space: nowrap;
   }
 }
-/* 아주 낮은 폰: 고지 문구가 먼저다 */
+/* 낮은 폰: 고지 문구까지 첫 화면에 들어오게 */
 @media (max-width: 959px) and (max-height: 700px) {
-  .hero-slide {
-    padding-top: 6px;
+  .hero-slide h2 {
+    margin-top: 20px;
+  }
+  .hero-slide .lead {
+    margin-bottom: 18px;
   }
   .hero-slide .scroll-hint {
     display: none;
-  }
-  .hero-slide .lead {
-    margin-bottom: 12px;
-    font-size: 0.95rem;
-  }
-  .hero-slide .cta {
-    min-height: 48px;
-  }
-  .chat-preview {
-    gap: 4px;
-    min-height: 88px;
-    margin-top: 6px;
-  }
-  .cp {
-    padding: 2px 10px;
-  }
-  .lockup {
-    margin: 6px 0 4px;
-  }
-  .hero-slide h2 {
-    margin-bottom: 6px;
-  }
-  /* 상황 칩은 한 줄로 두고 옆으로 넘긴다 */
-  .quick {
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    margin: 10px -24px 0;
-    padding: 0 24px;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-  .quick li {
-    flex: none;
-  }
-  .hero-slide .terms {
-    margin-top: 8px;
   }
 }
 .figure {

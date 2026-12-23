@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PublicScenario, SessionView } from "../../shared/types";
 import { api } from "../api";
 import { CustomForm } from "./CustomForm";
+import { PolicyLinks } from "./PolicyLinks";
 import { eul, eun } from "../../shared/josa";
 import { isLocked } from "../progress";
 
@@ -14,10 +15,13 @@ const STEP_NO: Record<Step, number> = { scenario: 1, custom: 1, personality: 2, 
 export function Setup({
   onStarted,
   initialScenarioId,
+  member,
 }: {
   onStarted: (s: SessionView) => void;
   /** 첫 화면의 상황 칩으로 들어오면 그 상황을 골라 둔 채로 연다 */
   initialScenarioId?: string;
+  /** 구글로 로그인한 회원이면 비회원 기록 안내를 뺀다 */
+  member: boolean;
 }) {
   const [scenarios, setScenarios] = useState<PublicScenario[] | null>(null);
   const [step, setStep] = useState<Step>("scenario");
@@ -216,7 +220,11 @@ export function Setup({
         </p>
       )}
       {step === "goal" && (
-        <p className="terms">시작하면 만 18세 이상인 것으로 볼게요. 내가 한 말은 AI(Google)로 보내지니 이름이나 연락처는 쓰지 마세요.</p>
+        <p className="terms">
+          시작하면 만 18세 이상인 것으로 볼게요. 내가 한 말은 AI(Google)로 보내지니 이름이나 연락처는 쓰지 마세요.{" "}
+          {!member && "이름과 이메일 없이 시작하고, 연습 기록은 임의의 번호로 저장될 수 있어요. 언제든 지울 수 있어요. "}
+          <PolicyLinks />
+        </p>
       )}
       <div className="action-bar">
         {step !== "scenario" && (

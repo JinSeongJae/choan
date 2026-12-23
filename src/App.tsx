@@ -103,8 +103,6 @@ export function App() {
       <main className="app-main">
         {screen.name === "intro" && <Intro
             onStart={(scenarioId) => {
-              // 기다리지 않고 바로 넘어간다. 계정을 못 만들어도 연습은 할 수 있다
-              void startGuest();
               setScreen({ name: "setup", scenarioId });
             }}
             member={account.status === "signedIn" && !account.guest}
@@ -112,7 +110,13 @@ export function App() {
         {screen.name === "setup" && (
           <Setup
             initialScenarioId={screen.scenarioId}
-            onStarted={(session) => setScreen({ name: "chat", session })}
+            member={account.status === "signedIn" && !account.guest}
+            onStarted={(session) => {
+              // 비회원 기록은 고지를 본 뒤 대화를 시작할 때 만든다.
+              // 기다리지 않고 바로 넘어간다. 계정을 못 만들어도 연습은 할 수 있다
+              void startGuest();
+              setScreen({ name: "chat", session });
+            }}
           />
         )}
         {screen.name === "chat" && (

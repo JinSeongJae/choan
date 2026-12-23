@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type { CounterpartProfile } from "../../shared/types";
 import type { Expression } from "../vn/Portrait";
 import { Counterpart } from "../vn/Counterpart";
+import { PolicyLinks } from "./PolicyLinks";
 import { ChatPreview, type PreviewLines } from "./ChatPreview";
 
 const BOSS: CounterpartProfile = { ageBand: "40s", gender: "male", archetype: "직장 상사" };
@@ -91,19 +92,14 @@ function Figure({ expression, className }: { expression: Expression; className?:
 }
 
 /** 첫 페이지: 스크롤을 내리면 한 장면씩 나타나는 소개 */
-/** 시작하기 전에 알리는 이용 조건. Gemini API 약관상 18세 미만이 쓰는 서비스에는 AI를 쓸 수 없다 */
-function Terms({ member }: { member: boolean }) {
+/**
+ * 첫 화면에는 한 줄만 둔다. 자세한 고지(AI 전송, 기록 저장)는 실제로 일어나기 직전인
+ * 목표 고르기 화면의 "대화 시작하기" 위에 있다 (Setup.tsx)
+ */
+function Terms() {
   return (
     <p className="terms">
-      {!member && "이름과 이메일 없이 시작해요. 연습 기록은 임의의 번호로 저장될 수 있고 언제든 지울 수 있어요. "}
-      만 18세 이상만 이용할 수 있어요. 내가 한 말은 AI(Google)로 보내져요.{" "}
-      <a href="/privacy.html" target="_blank" rel="noopener">
-        개인정보처리방침 (변경됨)
-      </a>
-      {" · "}
-      <a href="/terms.html" target="_blank" rel="noopener">
-        이용약관
-      </a>
+      만 18세 이상 · <PolicyLinks />
     </p>
   );
 }
@@ -167,7 +163,7 @@ export function Intro({ onStart, member }: { onStart: (scenarioId?: string) => v
               </li>
             ))}
           </ul>
-          <Terms member={member} />
+          <Terms />
         </div>
         <p className="scroll-hint" aria-hidden="true">
           내려서 둘러보기 ↓
@@ -278,7 +274,7 @@ export function Intro({ onStart, member }: { onStart: (scenarioId?: string) => v
         </h2>
         <div className="r">
           <Start />
-          <Terms member={member} />
+          <Terms />
         </div>
         <p className="fine r">
           연습용 서비스예요. 지금 실제로 위험하다면 <a href="tel:112">112</a>, 마음이 많이 힘들다면{" "}
