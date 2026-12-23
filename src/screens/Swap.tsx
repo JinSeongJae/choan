@@ -1,3 +1,4 @@
+import { ArrowUp, Ellipsis } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { FeedbackReport, SessionView, SwapReflection, SwapView } from "../../shared/types";
 import { eul, ro } from "../../shared/josa";
@@ -178,7 +179,7 @@ export function Swap({
               }}
             />
             <button type="submit" className="send-button" aria-label="보내기" disabled={busy || !draft.trim()}>
-              <span aria-hidden="true">{busy ? "…" : "↑"}</span>
+              {busy ? <Ellipsis className="ico" aria-hidden="true" /> : <ArrowUp className="ico" aria-hidden="true" />}
             </button>
           </div>
           {view.turn > 0 && (

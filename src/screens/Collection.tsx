@@ -1,3 +1,4 @@
+import { BookOpen, Lock, MessageCircle } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { PublicPersonality, PublicScenario } from "../../shared/types";
 import { cardKey, type CollectionCard } from "../../shared/collection";
@@ -50,7 +51,7 @@ export function Collection({ onPractice }: { onPractice: () => void }) {
     <section className="collection" aria-labelledby="collection-title">
       <header className="collection-head">
         <h2 id="collection-title" ref={headingRef} tabIndex={-1}>
-          <span aria-hidden="true">📖 </span>속마음 도감
+          <BookOpen className="ico" aria-hidden="true" />{" "}속마음 도감
         </h2>
         <p className="collection-count">
           <strong>{opened}</strong> / {total}장
@@ -127,7 +128,7 @@ function Card({
     return (
       <div className="ccard locked">
         <span className="ccard-icon" aria-hidden="true">
-          🔒
+          <Lock className="ico" aria-hidden="true" />
         </span>
         <div>
           <strong>
@@ -144,7 +145,7 @@ function Card({
     <details className="ccard fold">
       <summary>
         <span className="ccard-icon" aria-hidden="true">
-          💭
+          <MessageCircle className="ico" aria-hidden="true" />
         </span>
         <span className="ccard-title">
           <strong>{who}</strong>

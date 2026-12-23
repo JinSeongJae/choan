@@ -1,3 +1,4 @@
+import { HeartHandshake, Phone } from "lucide-react";
 import { useEffect, useRef } from "react";
 import type { SafetyNotice } from "../../shared/safety";
 
@@ -11,7 +12,7 @@ export function SafetyPanel({ notice, onRestart }: { notice: SafetyNotice; onRes
   return (
     <section className="safety" role="alert" aria-labelledby="safety-title">
       <h2 id="safety-title" ref={headingRef} tabIndex={-1}>
-        <span aria-hidden="true">🫶 </span>연습을 잠시 멈출게요
+        <HeartHandshake className="ico" aria-hidden="true" />{" "}연습을 잠시 멈출게요
       </h2>
       <p>{notice.message}</p>
       <ul className="helplines">
@@ -19,7 +20,7 @@ export function SafetyPanel({ notice, onRestart }: { notice: SafetyNotice; onRes
           <li key={h.number}>
             <a href={`tel:${h.number}`} className="helpline">
               <span className="num">
-                <span aria-hidden="true">📞 </span>
+                <Phone className="ico" aria-hidden="true" />{" "}
                 {h.number}
               </span>
               <span className="name">{h.name}</span>

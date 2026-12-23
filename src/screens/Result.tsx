@@ -1,3 +1,4 @@
+import { BookOpen, Bot, LockOpen, RefreshCw, Rewind, Trophy } from "lucide-react";
 import { Counterpart } from "../vn/Counterpart";
 import { useEffect, useRef, useState } from "react";
 import type { AttemptSummary, FeedbackReport, Moment, Scorecard, SessionView } from "../../shared/types";
@@ -144,7 +145,7 @@ function CardNote({ change, onOpen }: { change: CardChange; onOpen: () => void }
   if (!text) return null;
   return (
     <p className="collection-note">
-      <span aria-hidden="true">📖 </span>
+      <BookOpen className="ico" aria-hidden="true" />{" "}
       {text}
       <button type="button" onClick={onOpen}>
         도감 보기
@@ -183,7 +184,7 @@ function StageCard({
     return (
       <section className="card stage-card" aria-labelledby="stage-title">
         <h3 id="stage-title">
-          <span aria-hidden="true">🏆 </span>마지막 단계까지 달성했어요
+          <Trophy className="ico" aria-hidden="true" />{" "}마지막 단계까지 달성했어요
         </h3>
         <p>이 상황의 모든 도전 단계를 깼어요.</p>
       </section>
@@ -192,7 +193,7 @@ function StageCard({
   return (
     <section className="card stage-card" aria-labelledby="stage-title">
       <h3 id="stage-title">
-        <span aria-hidden="true">🔓 </span>
+        <LockOpen className="ico" aria-hidden="true" />{" "}
         {newlyOpened ? `${next.stage}단계 도전이 열렸어요` : `${next.stage}단계에 도전해 보세요`}
       </h3>
       <p>
@@ -333,7 +334,7 @@ export function Result({
 
       <section className="card reveal" aria-labelledby="reveal-title">
         <h3 id="reveal-title">
-          <span aria-hidden="true">🔓 </span>
+          <LockOpen className="ico" aria-hidden="true" />{" "}
           {cp}의 속마음
         </h3>
         <div className="inner-scene">
@@ -351,7 +352,7 @@ export function Result({
         </p>
         {session.scenario.custom && (
           <p className="fine">
-            <span aria-hidden="true">🤖 </span>
+            <Bot className="ico" aria-hidden="true" />{" "}
             적어 주신 상황을 바탕으로 AI가 만든 가상의 조건과 속마음이에요. 실제 상대의 마음과는 다를 수 있어요.
           </p>
         )}
@@ -404,7 +405,7 @@ export function Result({
                 disabled={retrying !== null}
                 aria-label={`${m.turn}턴 직전으로 돌아가 여기서 다시 하기`}
               >
-                <span aria-hidden="true">⏪ </span>
+                <Rewind className="ico" aria-hidden="true" />{" "}
                 {retrying === m.turn ? "돌아가는 중…" : "여기서 다시 하기"}
               </button>
             </details>
@@ -414,7 +415,7 @@ export function Result({
 
       <section className="card" aria-labelledby="swap-card-title">
         <h3 id="swap-card-title">
-          <span aria-hidden="true">🔄 </span>역할 바꿔 보기
+          <RefreshCw className="ico" aria-hidden="true" />{" "}역할 바꿔 보기
         </h3>
         <p>이번엔 내가 {cp} 자리에서, 내 말을 들어 보세요.</p>
         <button type="button" className="secondary wide" onClick={() => onSwap(report)}>

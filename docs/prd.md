@@ -14,7 +14,7 @@
 flowchart LR
     A["연습"] --> B["속마음 공개"] --> C["되감기"] --> D["재도전"]
     D --> A
-    style B fill:#7358ff,color:#fff,stroke:#7358ff
+    style B fill:#1f2d45,color:#fff,stroke:#1f2d45
 ```
 
 ## 2. 문제

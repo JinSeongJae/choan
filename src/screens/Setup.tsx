@@ -1,3 +1,4 @@
+import { Check, Lock, PenLine } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { PublicScenario, SessionView } from "../../shared/types";
 import { api } from "../api";
@@ -10,7 +11,14 @@ type Step = "scenario" | "custom" | "personality" | "goal";
 
 const STEP_NO: Record<Step, number> = { scenario: 1, custom: 1, personality: 2, goal: 3 };
 
-export function Setup({ onStarted }: { onStarted: (s: SessionView) => void }) {
+export function Setup({
+  onStarted,
+  initialScenarioId,
+}: {
+  onStarted: (s: SessionView) => void;
+  /** 첫 화면의 상황 칩으로 들어오면 그 상황을 골라 둔 채로 연다 */
+  initialScenarioId?: string;
+}) {
   const [scenarios, setScenarios] = useState<PublicScenario[] | null>(null);
   const [step, setStep] = useState<Step>("scenario");
   const [scenario, setScenario] = useState<PublicScenario | null>(null);
@@ -25,7 +33,11 @@ export function Setup({ onStarted }: { onStarted: (s: SessionView) => void }) {
   useEffect(() => {
     api
       .scenarios()
-      .then(setScenarios)
+      .then((list) => {
+        setScenarios(list);
+        const picked = list.find((s) => s.id === initialScenarioId);
+        if (picked) choose(picked);
+      })
       .catch((e: Error) => setError(e.message));
   }, []);
 
@@ -87,7 +99,7 @@ export function Setup({ onStarted }: { onStarted: (s: SessionView) => void }) {
     body = (
       <>
         <p className="hint">
-          <span aria-hidden="true">🔒 </span>실제 이름, 연락처 같은 개인정보는 입력하지 마세요.
+          <Lock className="ico" aria-hidden="true" />{" "}실제 이름, 연락처 같은 개인정보는 입력하지 마세요.
         </p>
         <div className="options" role="radiogroup" aria-labelledby="setup-title">
           {scenarios.map((s) => (
@@ -103,7 +115,7 @@ export function Setup({ onStarted }: { onStarted: (s: SessionView) => void }) {
           <button type="button" className="option option-link" onClick={() => setStep("custom")}>
             <span className="option-text">
               <strong>
-                <span aria-hidden="true">✍️ </span>내 상황 직접 넣기
+                <PenLine className="ico" aria-hidden="true" />{" "}내 상황 직접 넣기
               </strong>
               <small>내 고민을 적으면 AI가 연습 상황을 만들어 드려요</small>
             </span>
@@ -259,7 +271,7 @@ function Option({
         {sub && <small>{sub}</small>}
       </span>
       <span className="check" aria-hidden="true">
-        {locked ? "🔒" : checked ? "✓" : ""}
+        {locked ? <Lock className="ico" aria-hidden="true" /> : checked ? <Check className="ico" aria-hidden="true" /> : null}
       </span>
     </label>
   );

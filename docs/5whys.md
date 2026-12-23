@@ -21,7 +21,7 @@ flowchart TB
     B -->|왜?| C["진짜처럼 버텨 줄 연습 상대가 없다"]
     C -->|왜?| D["해 봐도 상대의 속마음과 실패한 이유를 모른다"]
     D -->|왜?| E["안전하게 반복하고 피드백받을 환경이 없다"]
-    style E fill:#7358ff,color:#fff,stroke:#7358ff
+    style E fill:#1f2d45,color:#fff,stroke:#1f2d45
 ```
 
 | 단계 | 질문 | 답 |

@@ -10,7 +10,7 @@ flowchart LR
     S -->|"내 말"| G["Gemini"]
     S -->|"상대 대사만"| T["Cloud TTS"]
     U -->|"로그인·기록"| F["Firebase"]
-    style S fill:#7358ff,color:#fff,stroke:#7358ff
+    style S fill:#1f2d45,color:#fff,stroke:#1f2d45
 ```
 
 ## 보내는 정보

@@ -1,3 +1,4 @@
+import { Speech } from "lucide-react";
 import { useState } from "react";
 import { analyzeHabits } from "../../shared/habits";
 import { clearNotes, loadNotes } from "../habits";
@@ -9,7 +10,7 @@ export function Habits() {
   return (
     <section className="card habits" aria-labelledby="habits-title">
       <h3 id="habits-title">
-        <span aria-hidden="true">🗣️ </span>내 말버릇
+        <Speech className="ico" aria-hidden="true" />{" "}내 말버릇
       </h3>
       {h.needed > 0 ? (
         <p>연습을 {h.needed}판 더 마치면, 자주 나오는 말버릇을 알려 드려요.</p>

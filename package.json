@@ -2,7 +2,7 @@
   "name": "hard-talk-rehearsal",
   "version": "0.1.0",
   "private": true,
-  "description": "어려운 대화 리허설 MVP",
+  "description": "초안 — 어려운 대화 리허설",
   "type": "module",
   "scripts": {
     "dev": "concurrently -n server,web -c blue,green \"npm:dev:server\" \"npm:dev:web\"",
@@ -22,6 +22,7 @@
     "express": "^5.3.0",
     "firebase": "^13.5.1",
     "firebase-admin": "^14.7.0",
+    "lucide-react": "^1.95.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "tsx": "^4.23.16",

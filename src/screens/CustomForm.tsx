@@ -1,3 +1,4 @@
+import { Lock } from "lucide-react";
 import { useState } from "react";
 import type { CustomScenarioRequest, PublicScenario } from "../../shared/types";
 import type { SafetyNotice } from "../../shared/safety";
@@ -121,7 +122,7 @@ export function CustomForm({
   return (
     <div className="custom-form">
       <p className="hint">
-        <span aria-hidden="true">🔒 </span>
+        <Lock className="ico" aria-hidden="true" />{" "}
         실제 이름, 회사 이름, 연락처는 쓰지 말고 “팀장”, “어머니”처럼 역할로 써 주세요. 적은 내용은 연습 상황을 만들기 위해
         AI(Google Gemini)로 보내지고, 따로 저장하지 않아요.
       </p>

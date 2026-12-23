@@ -1,3 +1,4 @@
+import { ArrowUp, CircleDot, Ellipsis, MessageCircle, Mic, Pause, Rewind, Square, Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ChatLine, Moment, Mood, PublicEnd, SessionView } from "../../shared/types";
 import { api } from "../api";
@@ -12,6 +13,8 @@ import { ga } from "../../shared/josa";
 import { setSoundPrefs, useSoundPrefs, useVoice } from "../sound";
 
 const MAX_LEN = 500;
+
+const PHASE_ICON = { speaking: Volume2, listening: Mic, thinking: MessageCircle, paused: Pause } as const;
 
 export function Chat({
   initial,
@@ -238,6 +241,7 @@ export function Chat({
     }
   }
 
+  const PhaseIcon = PHASE_ICON[phase];
   const m = MOOD[mood];
   const lastCounterpart = [...history].reverse().find((l) => l.speaker === "counterpart")?.text ?? "";
   const lastUser = [...history].reverse().find((l) => l.speaker === "user")?.text ?? null;
@@ -269,7 +273,7 @@ export function Chat({
             title={voiceOn ? "상대 목소리 끄기" : "상대 목소리 켜기"}
             onClick={() => setSoundPrefs({ voice: !sound.voice })}
           >
-            <span aria-hidden="true">{voiceOn ? "🔊" : "🔇"}</span>
+            {voiceOn ? <Volume2 className="ico" aria-hidden="true" /> : <VolumeX className="ico" aria-hidden="true" />}
           </button>
         )}
         <span className="turn-chip" aria-label={`${turn}번째 턴, ${remaining}턴 남음`}>
@@ -306,7 +310,7 @@ export function Chat({
       {initial.rewoundFrom !== null && (
         <div className="rewind-banner" role="status">
           <p>
-            <span aria-hidden="true">⏪ </span>
+            <Rewind className="ico" aria-hidden="true" />{" "}
             <strong>{initial.attempt}번째 시도</strong> · {initial.rewoundFrom}턴 직전으로 돌아왔어요. 이번엔 다르게 말해 보세요.
           </p>
           {hint && (
@@ -324,7 +328,7 @@ export function Chat({
       )}
 
       {vn && (
-        <div className="scene">
+        <div className="chat-scene">
           <Stage
             category={scenario.category}
             profile={scenario.profile}
@@ -381,7 +385,7 @@ export function Chat({
             </p>
           )}
           <p className="call-status" role="status">
-            <span aria-hidden="true">{PHASE_TEXT[phase].icon} </span>
+            <PhaseIcon className="ico" aria-hidden="true" />{" "}
             {PHASE_TEXT[phase].status}
           </p>
           {phase === "listening" && <p className="call-heard">{draft || "말을 멈추면 자동으로 보내요."}</p>}
@@ -437,7 +441,7 @@ export function Chat({
           )}
           {speech.listening && (
             <p className="listening" role="status">
-              <span aria-hidden="true">🔴 </span>듣고 있어요. 다 말했으면 ⏹을 누르고, 내용을 확인한 뒤 보내 주세요.
+              <CircleDot className="ico" aria-hidden="true" />{" "}듣고 있어요. 다 말했으면 ⏹을 누르고, 내용을 확인한 뒤 보내 주세요.
             </p>
           )}
           <div className="input-row">
@@ -451,7 +455,7 @@ export function Chat({
                 aria-label={speech.listening ? "말하기 끝" : "말로 입력"}
                 title={speech.listening ? "말하기 끝" : "말로 입력"}
               >
-                <span aria-hidden="true">{speech.listening ? "⏹" : "🎤"}</span>
+                {speech.listening ? <Square className="ico" aria-hidden="true" /> : <Mic className="ico" aria-hidden="true" />}
               </button>
             )}
             <label htmlFor="utterance" className="sr-only">
@@ -476,7 +480,7 @@ export function Chat({
               aria-label={sending ? "기다리는 중" : "보내기"}
               title="보내기"
             >
-              <span aria-hidden="true">{sending ? "…" : "↑"}</span>
+              {sending ? <Ellipsis className="ico" aria-hidden="true" /> : <ArrowUp className="ico" aria-hidden="true" />}
             </button>
           </div>
           <p id="utterance-help" className="input-help">
@@ -531,7 +535,7 @@ function Menu({ items }: { items: { label: string; run: () => void }[] }) {
         aria-label="메뉴"
         onClick={() => setOpen((o) => !o)}
       >
-        <span aria-hidden="true">⋯</span>
+        <Ellipsis className="ico" aria-hidden="true" />
       </button>
       {open && (
         <ul className="menu-list">

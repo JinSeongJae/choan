@@ -15,9 +15,9 @@ export function afterListening(heard: string, error: string | null, emptyCount: 
   return emptyCount < MAX_EMPTY ? "relisten" : "pause";
 }
 
-export const PHASE_TEXT: Record<CallPhase, { icon: string; status: string; action: string | null }> = {
-  speaking: { icon: "🔊", status: "상대가 말하는 중", action: "말 끊고 대답하기" },
-  listening: { icon: "🎤", status: "듣고 있어요", action: "지금 보내기" },
-  thinking: { icon: "💭", status: "상대가 생각하는 중", action: null },
-  paused: { icon: "⏸", status: "잠시 멈췄어요", action: "다시 말하기" },
+export const PHASE_TEXT: Record<CallPhase, { status: string; action: string | null }> = {
+  speaking: { status: "상대가 말하는 중", action: "말 끊고 대답하기" },
+  listening: { status: "듣고 있어요", action: "지금 보내기" },
+  thinking: { status: "상대가 생각하는 중", action: null },
+  paused: { status: "잠시 멈췄어요", action: "다시 말하기" },
 };

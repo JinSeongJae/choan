@@ -1,8 +1,10 @@
 <div align="center">
 
-<a href="https://tough-talk-rehearsal.onrender.com"><img src="docs/images/banner.jpg" alt="어려운 대화 리허설: 겉으로는 어렵다던 팀장이 속으로는 5%까지 가능했다는 그림" /></a>
+<a href="https://tough-talk-rehearsal.onrender.com"><img src="docs/images/banner.jpg" alt="초안, 어려운 대화 리허설: 겉으로는 어렵다던 팀장이 속으로는 5%까지 가능했다는 그림" /></a>
 
-<br />
+# 초안
+
+어려운 대화 리허설
 
 **쉽게 넘어가지 않는 AI 상대와 미리 부딪혀 보고, 끝나면 상대의 속마음을 알려 드려요.**
 
@@ -88,7 +90,7 @@ flowchart LR
     B["<b>판정 AI</b><br/>내 말이<br/>무엇을 했나"] --> C["<b>규칙 엔진</b><br/>얼마나<br/>양보할까"]
     C --> D["<b>연기 AI</b><br/>상대의<br/>대사 쓰기"]
     D --> E["<b>출력 가드</b><br/>숨은 조건이<br/>샜나"]
-    style C fill:#7358ff,color:#fff,stroke:#7358ff
+    style C fill:#1f2d45,color:#fff,stroke:#1f2d45
 ```
 
 | 원칙 | 방법 |

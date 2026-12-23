@@ -1,3 +1,4 @@
+import { BookOpen, CircleUserRound, Moon, Music, Sun } from "lucide-react";
 import { useState } from "react";
 import type { FeedbackReport, Moment, SessionView } from "../shared/types";
 import { Intro } from "./screens/Intro";
@@ -16,7 +17,7 @@ import { sceneFor, useMusic } from "./music";
 
 type Screen =
   | { name: "intro" }
-  | { name: "setup" }
+  | { name: "setup"; scenarioId?: string }
   | { name: "chat"; session: SessionView; hint?: Moment }
   | { name: "result"; session: SessionView }
   | { name: "swap"; session: SessionView; report: FeedbackReport }
@@ -54,7 +55,7 @@ export function App() {
       <header className="app-header">
         <h1>
           <button type="button" className="brand" onClick={toIntro}>
-            어려운 대화 리허설
+            초안
           </button>
         </h1>
         <div className="header-actions">
@@ -65,7 +66,7 @@ export function App() {
             title={theme === "dark" ? "밝은 화면으로 바꾸기" : "어두운 화면으로 바꾸기"}
             onClick={toggleTheme}
           >
-            <span aria-hidden="true">{theme === "dark" ? "☀️" : "🌙"}</span>
+            {theme === "dark" ? <Sun className="ico" aria-hidden="true" /> : <Moon className="ico" aria-hidden="true" />}
           </button>
           <button
             type="button"
@@ -75,11 +76,11 @@ export function App() {
             title={sound.music ? "배경음악·효과음 끄기" : "배경음악·효과음 켜기"}
             onClick={() => setSoundPrefs({ music: !sound.music })}
           >
-            <span aria-hidden="true">🎵</span>
+            <Music className="ico" aria-hidden="true" />
           </button>
           {screen.name !== "collection" && screen.name !== "chat" && screen.name !== "swap" && (
             <button type="button" className="header-link" onClick={toCollection}>
-              <span aria-hidden="true">📖 </span>
+              <BookOpen className="ico" aria-hidden="true" />{" "}
               <span className="label">도감</span>
             </button>
           )}
@@ -94,22 +95,25 @@ export function App() {
                 aria-label={account.status === "signedIn" ? "내 계정" : undefined}
                 title={account.status === "signedIn" ? "내 계정" : undefined}
               >
-                {account.status === "signedIn" ? <span aria-hidden="true">👤</span> : "로그인"}
+                {account.status === "signedIn" ? <CircleUserRound className="ico" aria-hidden="true" /> : "로그인"}
               </button>
             )}
         </div>
       </header>
       <main className="app-main">
         {screen.name === "intro" && <Intro
-            onStart={() => {
+            onStart={(scenarioId) => {
               // 기다리지 않고 바로 넘어간다. 계정을 못 만들어도 연습은 할 수 있다
               void startGuest();
-              toSetup();
+              setScreen({ name: "setup", scenarioId });
             }}
             member={account.status === "signedIn" && !account.guest}
           />}
         {screen.name === "setup" && (
-          <Setup onStarted={(session) => setScreen({ name: "chat", session })} />
+          <Setup
+            initialScenarioId={screen.scenarioId}
+            onStarted={(session) => setScreen({ name: "chat", session })}
+          />
         )}
         {screen.name === "chat" && (
           <Chat

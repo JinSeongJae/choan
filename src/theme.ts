@@ -5,7 +5,7 @@ import { useEffect, useState } from "react";
 
 export type Theme = "light" | "dark";
 const KEY = "ttr.theme.v1";
-const BAR: Record<Theme, string> = { light: "#ffffff", dark: "#14161b" };
+const BAR: Record<Theme, string> = { light: "#faf7f2", dark: "#171614" };
 
 /** 고른 값이 있으면 그것, 없으면 기기 설정 */
 export function pickTheme(saved: string | null, systemDark: boolean): Theme {
