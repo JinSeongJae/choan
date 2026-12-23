@@ -93,7 +93,7 @@ sequenceDiagram
 
 ## 5. 테스트 기록
 
-푸시할 때마다 [GitHub Actions](https://github.com/JinSeongJae/tough-talk-rehearsal/actions)가 타입 검사, 자동 테스트, 빌드를 돌립니다. 아래는 2026-12-21에 확인한 주요 항목입니다.
+푸시할 때마다 [GitHub Actions](https://github.com/JinSeongJae/choan/actions)가 타입 검사, 자동 테스트, 빌드를 돌립니다. 아래는 2026-12-21에 확인한 주요 항목입니다.
 
 | ID | 상황 | 실제 결과 | 확인한 곳 | 판정 |
 |---|---|---|---|---|

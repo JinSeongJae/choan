@@ -36,4 +36,4 @@
 - 배포 사이트에서 비회원이 구글로 전환
 - 배포 사이트에서 관리자가 로그인해 접속기록이 남는 것
 
-자동 테스트는 코드를 푸시할 때마다 [GitHub Actions](https://github.com/JinSeongJae/tough-talk-rehearsal/actions)에서 실행됩니다.
+자동 테스트는 코드를 푸시할 때마다 [GitHub Actions](https://github.com/JinSeongJae/choan/actions)에서 실행됩니다.

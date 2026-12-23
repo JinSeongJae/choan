@@ -17,7 +17,7 @@
 ![Express](https://img.shields.io/badge/Express_5-20232A?style=flat-square&logo=express)
 ![Gemini](https://img.shields.io/badge/Gemini-8E75B2?style=flat-square&logo=googlegemini&logoColor=white)
 ![Firebase](https://img.shields.io/badge/Firebase-DD2C00?style=flat-square&logo=firebase&logoColor=white)
-[![CI](https://img.shields.io/github/actions/workflow/status/JinSeongJae/tough-talk-rehearsal/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/JinSeongJae/tough-talk-rehearsal/actions/workflows/ci.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/JinSeongJae/choan/ci.yml?branch=main&style=flat-square&label=CI)](https://github.com/JinSeongJae/choan/actions/workflows/ci.yml)
 
 [기능](#주요-기능) · [동작 원리](#어떻게-동작하나) · [실행 방법](#내-컴퓨터에서-실행) · [문서](#문서)
 

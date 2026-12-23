@@ -157,7 +157,7 @@
 | 팀 간 교차 검증 결과 | 다른 팀이 채울 칸 |
 | 개인정보·보안 점검표 | 위 8번 (모두 확인) |
 | 현행화된 설계 문서 (PRD, 기술·DB 설계서) | docs/prd.md(R31), TECH_DESIGN.md, docs/erd.md |
-| GitHub 소스코드 | https://github.com/JinSeongJae/tough-talk-rehearsal |
+| GitHub 소스코드 | https://github.com/JinSeongJae/choan |
 
 | 평가 항목 | 우리 팀 근거 |
 |---|---|

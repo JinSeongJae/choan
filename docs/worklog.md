@@ -2,7 +2,7 @@
 
 # 작업 일지
 
-날짜별로 한 일입니다. 자세한 변경 내용은 [커밋 목록](https://github.com/JinSeongJae/tough-talk-rehearsal/commits/main)에 있습니다.
+날짜별로 한 일입니다. 자세한 변경 내용은 [커밋 목록](https://github.com/JinSeongJae/choan/commits/main)에 있습니다.
 
 | 날짜 | 한 줄 요약 |
 |---|---|
@@ -44,7 +44,7 @@
 **유지보수 줄이기**
 - 푸시마다 타입 검사·테스트·빌드(GitHub Actions), 통과한 커밋만 배포하도록 설정
 - 라이브러리 업데이트를 한 달에 한 번 묶어서 받기 (Dependabot)
-- 첫 업데이트 묶음 적용: `@anthropic-ai/sdk` 1.22, `@google/genai` 3.11, `typescript` 7.1 ([#1](https://github.com/JinSeongJae/tough-talk-rehearsal/pull/1))
+- 첫 업데이트 묶음 적용: `@anthropic-ai/sdk` 1.22, `@google/genai` 3.11, `typescript` 7.1 ([#1](https://github.com/JinSeongJae/choan/pull/1))
 - 쓰지 않던 3D 캐릭터 코드와 라이브러리, 전용 테스트 4개 삭제 (테스트 317개 → 313개)
 - 판정·대사 모델을 실제로 연결되던 `gemini-3.6-flash`로 직접 지정
 
