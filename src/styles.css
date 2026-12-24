@@ -2182,6 +2182,11 @@ body {
   color: var(--text);
   box-shadow: 0 0 0 2px var(--primary);
 }
+/* 탭이 네 개라 좁은 화면에서 낱말 중간이 끊기지 않게 */
+.admin .tabs button {
+  padding-inline: 2px;
+  word-break: keep-all;
+}
 .dashboard {
   display: flex;
   flex-direction: column;

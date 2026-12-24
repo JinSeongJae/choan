@@ -2,6 +2,7 @@
 // FIREBASE_SERVICE_ACCOUNT(키 JSON 전체)와 ADMIN_EMAIL(딱 한 명)이 모두 있어야 켜진다.
 // 구글로 로그인했고, 구글이 확인한 이메일이 ADMIN_EMAIL과 같은 계정만 관리자다.
 
+import type { ServiceLog } from "../../shared/serviceLog";
 import { cert, initializeApp } from "firebase-admin/app";
 import { getAuth, type UserRecord } from "firebase-admin/auth";
 import { FieldValue, getFirestore, Timestamp } from "firebase-admin/firestore";
@@ -28,6 +29,10 @@ export interface AdminBackend {
   /** 관리자 접속기록을 남긴다 / 최근 것부터 읽는다 */
   addLog(log: AccessLog): Promise<void>;
   getLogs(): Promise<AccessLog[]>;
+  /** 이용 로그 묶음을 저장한다 / 최근 묶음부터 읽는다 / 30일 지난 것을 지운다 */
+  addServiceLogs(logs: ServiceLog[]): Promise<void>;
+  getServiceLogs(): Promise<ServiceLog[][]>;
+  purgeServiceLogs(): Promise<void>;
   /** 기록과 계정을 지운다 (관리자 삭제·회원 탈퇴 공용). 순서는 eraseUser 참고 */
   deleteUser(uid: string): Promise<void>;
 }
@@ -89,6 +94,8 @@ const PAGE = 200;
 /** 접속기록 보관: 법정 기준(1년 이상)보다 조금 길게 두고 지운다 */
 const LOG_KEEP_MS = 400 * 86_400_000;
 const LOG_PAGE = 100;
+/** 이용 로그 보관 기간 */
+const SERVICE_LOG_KEEP_MS = 30 * 86_400_000;
 /** 대시보드에서 한 번에 읽는 회원 수 한도 (Firestore 무료 읽기: 하루 5만) */
 const MAX_ALL = 2000;
 
@@ -116,6 +123,7 @@ export function adminFromEnv(env: NodeJS.ProcessEnv = process.env): AdminDeps | 
     const auth = getAuth(app);
     const doc = (uid: string) => getFirestore(app).collection("users").doc(uid);
     const logs = () => getFirestore(app).collection("adminLogs");
+    const serviceLogs = () => getFirestore(app).collection("serviceLogs");
     let purgedAt = 0;
     /** 보관 기간이 지난 접속기록을 하루에 한 번 지운다 */
     const purgeLogs = async () => {
@@ -183,6 +191,22 @@ export function adminFromEnv(env: NodeJS.ProcessEnv = process.env): AdminDeps | 
           const v = d.data();
           return { ...(v as AccessLog), at: (v.at as Timestamp).toDate().toISOString() };
         });
+      },
+      async addServiceLogs(list) {
+        await serviceLogs().add({ at: FieldValue.serverTimestamp(), logs: list });
+      },
+      async getServiceLogs() {
+        const s = await serviceLogs().orderBy("at", "desc").limit(LOG_PAGE).get();
+        return s.docs.map((d) => d.data().logs as ServiceLog[]);
+      },
+      async purgeServiceLogs() {
+        for (;;) {
+          const old = await serviceLogs().where("at", "<", Timestamp.fromMillis(Date.now() - SERVICE_LOG_KEEP_MS)).limit(400).get();
+          if (old.empty) return;
+          const batch = getFirestore(app).batch();
+          old.docs.forEach((d) => batch.delete(d.ref));
+          await batch.commit();
+        }
       },
       deleteUser: (uid) =>
         eraseUser({

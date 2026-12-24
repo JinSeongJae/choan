@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import request from "supertest";
 import { createApp } from "../server/app";
 import { adminFromEnv, eraseUser, parseAdminEmail, purgeGuests, type AdminBackend } from "../server/admin/firebase";
+import type { ServiceLog } from "../shared/serviceLog";
 import { Stats } from "../server/admin/stats";
 import { dayKey, lastDays, memberSummary, stageSummary, type Counts } from "../shared/adminStats";
 import { neutralJudgment } from "../server/engine/judgment";
@@ -14,12 +15,13 @@ const now = () => Date.now() / 1000;
 
 const guest = (uid: string, lastActiveAt: string | null = null): AdminUser => ({ uid, guest: true, email: null, name: null, createdAt: null, lastActiveAt });
 
-function setup(authTime = now(), more: AdminUser[] = []) {
+function setup(authTime = now(), more: AdminUser[] = [], serviceLog = false) {
   const users = [user("boss", "boss@example.com"), user("u1", "u1@example.com"), ...more];
   const calls: string[] = [];
   const saved: [string, Counts][] = [];
   const logs: AccessLog[] = [];
   const state = { logDown: false };
+  const bundles: ServiceLog[][] = [];
   const backend: AdminBackend = {
     verify: async (t) => {
       if (t === "unverified") return { uid: "x", email: null, authTime };
@@ -44,6 +46,12 @@ function setup(authTime = now(), more: AdminUser[] = []) {
       logs.push(l);
     },
     getLogs: async () => [...logs].reverse(),
+    addServiceLogs: async (l) => {
+      if (state.logDown) throw new Error("down");
+      bundles.push(l);
+    },
+    getServiceLogs: async () => [...bundles].reverse(),
+    purgeServiceLogs: async () => {},
     deleteUser: async (uid) => void calls.push(`delete:${uid}`),
   };
   const app = createApp({
@@ -52,12 +60,13 @@ function setup(authTime = now(), more: AdminUser[] = []) {
       recordUsage("actor", { inputTokens: 1_000_000, outputTokens: 0, thinkingTokens: 0 });
       return { text: "네.", source: "llm", violations: [] };
     },
+    serviceLog,
     admin: { backend, email: "boss@example.com" } });
   const as = (token: string | null, method: "get" | "delete", path: string) => {
     const r = request(app)[method](`/api/admin${path}`);
     return token ? r.set("Authorization", `Bearer ${token}`) : r;
   };
-  return { as, calls, saved, app, logs, state };
+  return { as, calls, saved, app, logs, state, bundles };
 }
 
 describe("관리자 권한", () => {
@@ -85,7 +94,7 @@ describe("관리자 권한", () => {
 
   it("모든 주소를 비로그인 401, 일반 사용자·구글 로그인이 아닌 계정 403으로 막고 아무 일도 하지 않는다", async () => {
     const { as, calls } = setup();
-    for (const [m, p] of [["get", "/me"], ["get", "/users"], ["get", "/overview"], ["get", "/logs"], ["get", "/users/u1"], ["delete", "/users/u1"]] as const) {
+    for (const [m, p] of [["get", "/me"], ["get", "/users"], ["get", "/overview"], ["get", "/logs"], ["get", "/service-logs"], ["get", "/users/u1"], ["delete", "/users/u1"]] as const) {
       await as(null, m, p).expect(401);
       await as("forged", m, p).expect(401);
       await as("u1", m, p).expect(403);
@@ -293,5 +302,49 @@ describe("대시보드", () => {
     expect(stageSummary([{ progress: { a: 3 }, collection: {} }, { progress: { a: 1 }, collection: {} }])).toEqual([
       { scenarioId: "a", reached: [2, 1, 1] },
     ]);
+  });
+});
+
+describe("이용 로그", () => {
+  const log = (event: string, level: string, code?: string) => ({ event, level, page: "chat", occurredAt: new Date().toISOString(), durationMs: 5, code });
+
+  it("꺼져 있으면 받지 않고, 관리자에게 꺼졌다고 알린다", async () => {
+    const { as, app, bundles } = setup();
+    await request(app).post("/api/logs").send(log("page_view", "info")).expect(404);
+    expect((await as("boss", "get", "/service-logs").expect(200)).body).toEqual({ enabled: false, logs: [] });
+    expect(bundles).toEqual([]);
+  });
+
+  it("받은 로그를 묶어서 한 번에 저장하고, 최근 것부터 보여 준다. 오류만 고를 수 있다", async () => {
+    const { as, app, bundles } = setup(now(), [], true);
+    await request(app).post("/api/logs").send(log("page_view", "info")).expect(204);
+    await request(app).post("/api/logs").send(log("api_error", "error", "turn:502")).expect(204);
+    expect(bundles).toHaveLength(0);
+    const all = (await as("boss", "get", "/service-logs").expect(200)).body;
+    expect(all.enabled).toBe(true);
+    expect(all.logs.map((l: ServiceLog) => l.event)).toEqual(["api_error", "page_view"]);
+    expect(bundles).toHaveLength(1);
+    // 정해 둔 항목만 저장한다 (IP, 계정 번호 없음)
+    expect(Object.keys(bundles[0]![0]!).sort()).toEqual(["at", "code", "durationMs", "event", "level", "page"]);
+    expect((await as("boss", "get", "/service-logs?errors=1").expect(200)).body.logs).toEqual([expect.objectContaining({ code: "turn:502" })]);
+    await as("u1", "get", "/service-logs").expect(403);
+  });
+
+  it("틀린 값과 다른 사이트의 요청은 저장하지 않는다", async () => {
+    const { as, app } = setup(now(), [], true);
+    await request(app).post("/api/logs").send({ ...log("page_view", "info"), text: "내가 한 말" }).expect(400);
+    await request(app).post("/api/logs").type("text/plain").send(JSON.stringify(log("page_view", "info"))).expect(400);
+    await request(app).post("/api/logs").set("Sec-Fetch-Site", "cross-site").send(log("page_view", "info")).expect(403);
+    expect((await as("boss", "get", "/service-logs").expect(200)).body.logs).toEqual([]);
+  });
+
+  it("저장에 실패해도 잃지 않고, 다음에 다시 저장한다", async () => {
+    const { as, app, bundles, state } = setup(now(), [], true);
+    await request(app).post("/api/logs").send(log("page_view", "info")).expect(204);
+    state.logDown = true;
+    await as("boss", "get", "/service-logs").expect(200);
+    expect(bundles).toEqual([]);
+    state.logDown = false;
+    expect((await as("boss", "get", "/service-logs").expect(200)).body.logs).toHaveLength(1);
   });
 });

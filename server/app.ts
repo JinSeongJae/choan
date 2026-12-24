@@ -14,6 +14,8 @@ import { SESSION_KEY_HEADER } from "../shared/types";
 import { adminFromEnv, purgeGuests, type AdminDeps } from "./admin/firebase";
 import { FLUSH_MS, Stats } from "./admin/stats";
 import { accountRouter, adminRouter } from "./admin/routes";
+import { serviceLogEnabled, ServiceLogs } from "./admin/serviceLogs";
+import { parseLog } from "../shared/serviceLog";
 import { firebaseConfigFromEnv } from "./firebase";
 import { initState, closeNow, step } from "./engine/engine";
 import { resolveRules } from "./engine/rules";
@@ -63,6 +65,8 @@ export interface AppDeps {
   firebase: FirebaseWebConfig | null;
   /** 관리자 기능 (서비스 계정 키나 관리자 이메일이 없으면 끈다) */
   admin: AdminDeps | null;
+  /** 이용 로그를 받을지 (VITE_SERVICE_LOG=1) */
+  serviceLog: boolean;
 }
 
 export const MAX_UTTERANCE = 500;
@@ -121,6 +125,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
     limiter: new RateLimiter(limitsFromEnv()),
     synthesize: ttsEnabled() ? googleSynthesize : null,
     firebase: firebaseConfigFromEnv(),
+    serviceLog: serviceLogEnabled(),
     ...partial,
     admin: partial.admin !== undefined ? partial.admin : adminFromEnv(),
   };
@@ -128,18 +133,20 @@ export function createApp(partial: Partial<AppDeps> = {}) {
   /** 주소의 대화 번호와 X-Session-Key 열쇠가 모두 맞는 대화. 번호만 알아서는 남의 대화를 열 수 없다 */
   const sessionOf = (req: Request) => deps.store.open(String(req.params.id), req.get(SESSION_KEY_HEADER));
   const stats = new Stats(deps.admin ? deps.admin.backend.addCounts : null);
+  const serviceLogs = new ServiceLogs(deps.serviceLog && deps.admin ? deps.admin.backend : null);
   if (deps.admin) {
     onUsage((t) => {
       stats.add("aiCalls");
       stats.add("aiInput", t.inputTokens);
       stats.add("aiOutput", t.outputTokens);
     });
-    setInterval(() => void stats.flush(), FLUSH_MS).unref();
+    setInterval(() => void Promise.all([stats.flush(), serviceLogs.flush()]), FLUSH_MS).unref();
   }
   const scenarios = loadScenarios();
   const app = express();
   /** 서버가 꺼지기 전에 index.ts가 부른다 */
-  app.locals.flushStats = () => stats.flush();
+  app.locals.flushStats = () => Promise.all([stats.flush(), serviceLogs.flush()]);
+  app.locals.purgeServiceLogs = async () => deps.admin?.backend.purgeServiceLogs();
   app.locals.purgeGuests = async () => (deps.admin ? purgeGuests(deps.admin.backend) : 0);
   // Render 같은 곳에서는 프록시 뒤에 있으므로, 사용자 IP는 X-Forwarded-For의 첫 프록시 값으로 본다
   app.set("trust proxy", 1);
@@ -159,6 +166,18 @@ export function createApp(partial: Partial<AppDeps> = {}) {
   app.post("/api/visit", limit("visit"), (_req, res) => {
     stats.add("visits");
     res.json({ ok: true });
+  });
+
+  // 이용 로그. 허용 목록에 있는 값만 받고, IP나 계정은 함께 저장하지 않는다
+  app.post("/api/logs", limit("log"), (req, res) => {
+    // 다른 사이트의 화면에서 보낸 요청은 받지 않는다 (요즘 브라우저는 이 헤더를 스스로 붙인다)
+    const site = req.get("Sec-Fetch-Site");
+    if (site && site !== "same-origin") throw new HttpError(403, "이 사이트에서만 보낼 수 있습니다");
+    if (!serviceLogs.enabled) throw new HttpError(404, "로그를 받지 않습니다");
+    const log = parseLog(req.body, Date.now());
+    if (!log) throw new HttpError(400, "로그 형식이 올바르지 않습니다");
+    if (!serviceLogs.add(log)) throw new HttpError(429, "로그가 너무 많습니다");
+    res.status(204).end();
   });
 
   app.get("/api/scenarios", (_req, res) => {
@@ -597,7 +616,7 @@ export function createApp(partial: Partial<AppDeps> = {}) {
   });
 
   app.use("/api/account", limit("account"), accountRouter(deps.admin, (status, message) => new HttpError(status, message)));
-  app.use("/api/admin", limit("admin"), adminRouter(deps.admin, (status, message) => new HttpError(status, message), stats, () => deps.limiter.aiToday()));
+  app.use("/api/admin", limit("admin"), adminRouter(deps.admin, (status, message) => new HttpError(status, message), stats, () => deps.limiter.aiToday(), serviceLogs));
 
   app.use("/api", (_req, _res, next) => next(new HttpError(404, "없는 주소입니다")));
 

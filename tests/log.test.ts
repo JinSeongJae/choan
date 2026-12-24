@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { clientHash, handleLog, parseLog, type Env } from "../supabase/functions/service-log/handler";
+import { MAX_PER_DAY, ServiceLogs } from "../server/admin/serviceLogs";
+import { DEFAULT_LIMITS, RateLimiter } from "../server/ratelimit";
+import { parseLog } from "../shared/serviceLog";
 
 const NOW = Date.parse("2026-12-24T03:00:00.000Z");
 const ok = { event: "page_view", level: "info", page: "intro", occurredAt: "2026-12-24T02:59:59.000Z" };
@@ -32,62 +34,37 @@ describe("받는 쪽: 입력값 검증", () => {
   });
 });
 
-describe("받는 쪽: 요청 처리", () => {
-  const SITE = "https://site.example";
-  const env: Env = {
-    LOG_ALLOWED_ORIGINS: SITE,
-    LOG_IP_SALT: "salt",
-    SUPABASE_URL: "https://db.example",
-    SUPABASE_SECRET_KEYS: '{"default":"sb_secret_x"}',
-  };
-  const req = (body: unknown = ok, origin = SITE, method = "POST") =>
-    new Request("https://fn.example", {
-      method,
-      headers: { Origin: origin, "x-forwarded-for": "203.0.113.9, 10.0.0.1" },
-      body: method === "POST" ? (typeof body === "string" ? body : JSON.stringify(body)) : undefined,
-    });
-  const db = (result: unknown, status = 200) => vi.fn<typeof fetch>(async () => Response.json(result, { status }));
+describe("받는 쪽: 한도", () => {
+  it("하루 한도를 넘거나, 저장이 계속 실패해 쌓이면 더 받지 않는다", async () => {
+    const b = parseLog(ok, NOW)!;
+    let t = NOW;
+    const saved: number[] = [];
+    const s = new ServiceLogs({ addServiceLogs: async (l) => void saved.push(l.length), getServiceLogs: async () => [] }, () => t);
+    let n = 0;
+    while (s.add(b)) if (++n % 500 === 0) await s.flush();
+    expect(n).toBe(MAX_PER_DAY);
+    expect(Math.max(...saved)).toBeLessThanOrEqual(200);
+    t += 86_400_000;
+    expect(s.add(b)).toBe(true);
 
-  it("저장하면 204. IP 원문은 데이터베이스로 보내지 않고, 새 키는 apikey로만 보낸다", async () => {
-    const f = db(true);
-    const res = await handleLog(req(), env, f, NOW);
-    expect(res.status).toBe(204);
-    expect(res.headers.get("Access-Control-Allow-Origin")).toBe(SITE);
-    const init = f.mock.calls[0]![1]!;
-    expect(String(init.body)).not.toContain("203.0.113.9");
-    expect(init.headers).toMatchObject({ apikey: "sb_secret_x" });
-    expect(init.headers).not.toHaveProperty("Authorization");
-  });
-
-  it("다른 사이트, 다른 방식, 틀린 값, 큰 본문은 데이터베이스까지 가지 않는다", async () => {
-    const f = db(true);
-    expect((await handleLog(req(ok, "https://evil.example"), env, f, NOW)).status).toBe(403);
-    expect((await handleLog(req(ok, SITE, "GET"), env, f, NOW)).status).toBe(405);
-    expect((await handleLog(req("{"), env, f, NOW)).status).toBe(400);
-    expect((await handleLog(req({ ...ok, text: "내 말" }), env, f, NOW)).status).toBe(400);
-    expect((await handleLog(req("x".repeat(600)), env, f, NOW)).status).toBe(413);
-    expect((await handleLog(req(ok, SITE, "OPTIONS"), env, f, NOW)).status).toBe(204);
-    expect(f).not.toHaveBeenCalled();
-  });
-
-  it("한도를 넘으면 429, 저장 실패나 빠진 설정은 503", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    expect((await handleLog(req(), env, db(false), NOW)).status).toBe(429);
-    expect((await handleLog(req(), env, db({}, 500), NOW)).status).toBe(503);
-    expect((await handleLog(req(), { ...env, LOG_IP_SALT: undefined }, db(true), NOW)).status).toBe(503);
+    const down = new ServiceLogs({ addServiceLogs: async () => Promise.reject(new Error("down")), getServiceLogs: async () => [] });
+    n = 0;
+    while (down.add(b)) if (++n % 100 === 0) await down.flush();
+    expect(n).toBe(1000);
     vi.restoreAllMocks();
   });
 
-  it("IP 해시는 날마다 달라진다", async () => {
-    const a = await clientHash("1.2.3.4", "salt", NOW);
-    expect(await clientHash("1.2.3.4", "salt", NOW + 1000)).toBe(a);
-    expect(await clientHash("1.2.3.4", "salt", NOW + 86_400_000)).not.toBe(a);
-    expect(await clientHash("1.2.3.5", "salt", NOW)).not.toBe(a);
+  it("IP마다 횟수를 제한한다", () => {
+    const l = new RateLimiter({ ...DEFAULT_LIMITS, enabled: true });
+    for (let i = 0; i < DEFAULT_LIMITS.perIp.log; i++) expect(l.check("log", "a")).toBeNull();
+    expect(l.check("log", "a")).not.toBeNull();
+    expect(l.check("log", "b")).toBeNull();
   });
 });
 
 describe("보내는 쪽: sendLog", () => {
-  const URL_ = "https://fn.example/service-log";
+  const URL_ = "/api/logs";
   let logs: Record<string, unknown>[];
   /** /api 요청은 api가, 로그 요청은 log가 답한다 */
   function stub(log: () => Promise<Response>, api: () => Promise<Response> = async () => Response.json([])) {
@@ -102,7 +79,7 @@ describe("보내는 쪽: sendLog", () => {
 
   beforeEach(() => {
     vi.resetModules();
-    vi.stubEnv("VITE_LOG_URL", URL_);
+    vi.stubEnv("VITE_SERVICE_LOG", "1");
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -123,8 +100,8 @@ describe("보내는 쪽: sendLog", () => {
     expect(JSON.stringify(logs)).not.toMatch(/비밀|글자로/);
   });
 
-  it("주소가 없으면 보내지 않는다", async () => {
-    vi.stubEnv("VITE_LOG_URL", "");
+  it("꺼 두면 보내지 않는다", async () => {
+    vi.stubEnv("VITE_SERVICE_LOG", "");
     const f = vi.fn();
     vi.stubGlobal("fetch", f);
     (await import("../src/log")).sendLog("page_view");

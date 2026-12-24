@@ -5,6 +5,7 @@ import { PERSONALITIES, type PersonalityId } from "../../shared/personalities";
 import { freshIdToken, idToken } from "../account";
 import { api } from "../api";
 import { AdminDashboard } from "./AdminDashboard";
+import { AdminServiceLogs } from "./AdminServiceLogs";
 
 const day = (s: string | null) => (s ? new Date(s).toLocaleDateString("ko-KR") : "-");
 
@@ -12,7 +13,7 @@ const day = (s: string | null) => (s ? new Date(s).toLocaleDateString("ko-KR") :
 export function Admin() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [next, setNext] = useState<string | null>(null);
-  const [tab, setTab] = useState<"stats" | "users" | "logs">("stats");
+  const [tab, setTab] = useState<"stats" | "users" | "logs" | "service">("stats");
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState<AdminUser | null>(null);
   const [busy, setBusy] = useState(true);
@@ -66,11 +67,16 @@ export function Admin() {
         <button type="button" aria-pressed={tab === "logs"} onClick={() => setTab("logs")}>
           접속기록
         </button>
+        <button type="button" aria-pressed={tab === "service"} onClick={() => setTab("service")}>
+          이용 로그
+        </button>
       </div>
       {tab === "stats" ? (
         <AdminDashboard />
       ) : tab === "logs" ? (
         <Logs />
+      ) : tab === "service" ? (
+        <AdminServiceLogs />
       ) : (
         <>
       <p className="muted">

@@ -1,9 +1,9 @@
 // 서비스 로그. 정해 둔 이벤트 이름·화면 이름·걸린 시간만 보낸다.
 // - 대화 내용, 이름, 이메일, 계정 번호, 대화 번호, 주소, 오류 메시지 원문은 보내지 않는다 (받는 쪽도 거절한다)
 // - 기다리지 않고 보내며, 실패해도 조용히 넘어간다. 앱의 기능은 로그와 상관없이 돌아간다
-// - 빌드할 때 VITE_LOG_URL이 없으면 아무것도 보내지 않는다
+// - 빌드할 때 VITE_SERVICE_LOG가 1이 아니면 아무것도 보내지 않는다
 
-import type { LogAction, LogBody, LogErrorKind, LogEvent, LogLevel, LogPage } from "../supabase/functions/service-log/handler";
+import type { LogAction, LogBody, LogErrorKind, LogEvent, LogLevel, LogPage } from "../shared/serviceLog";
 
 const LEVEL: Partial<Record<LogEvent, LogLevel>> = {
   record_save_failed: "error",
@@ -33,9 +33,8 @@ export interface LogExtra {
 /** 로그를 하나 보낸다. 절대 오류를 던지지 않고, 기다릴 필요도 없다 */
 export function sendLog(event: LogEvent, extra: LogExtra = {}): void {
   try {
-    const url = import.meta.env.VITE_LOG_URL as string | undefined;
     const now = Date.now();
-    if (!url || sent >= MAX_PER_LOAD || now < restUntil) return;
+    if (import.meta.env.VITE_SERVICE_LOG !== "1" || sent >= MAX_PER_LOAD || now < restUntil) return;
     const level = extra.level ?? LEVEL[event] ?? "info";
     if (level !== "info") {
       const key = `${event}|${extra.code ?? ""}`;
@@ -51,17 +50,15 @@ export function sendLog(event: LogEvent, extra: LogExtra = {}): void {
       durationMs: extra.durationMs === undefined ? undefined : Math.min(Math.max(Math.round(extra.durationMs), 0), 600_000),
       code: extra.code,
     };
-    fetch(url, {
+    fetch("/api/logs", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
-      credentials: "omit",
-      referrerPolicy: "no-referrer",
       // 화면을 닫는 중이어도 끝까지 보낸다
       keepalive: true,
     })
       .then((res) => {
-        if (res.status === 429 || res.status >= 500) restUntil = Date.now() + REST_MS;
+        if (!res.ok) restUntil = Date.now() + REST_MS;
       })
       .catch(() => {
         restUntil = Date.now() + REST_MS;

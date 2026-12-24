@@ -13,7 +13,7 @@ import type {
   TurnResponse,
 } from "../shared/types";
 import { SESSION_KEY_HEADER } from "../shared/types";
-import type { LogAction, LogEvent } from "../supabase/functions/service-log/handler";
+import type { LogAction, LogEvent, ServiceLogList } from "../shared/serviceLog";
 import { logApiError, sendLog } from "./log";
 
 export class ApiError extends Error {
@@ -120,6 +120,8 @@ export const api = {
       call<AdminUserList>(`/admin/users${page ? `?page=${encodeURIComponent(page)}` : ""}`, { headers: bearer(token) }),
     user: (token: string, uid: string) => call<AdminUserDetail>(`/admin/users/${uid}`, { headers: bearer(token) }),
     logs: (token: string) => call<AccessLog[]>("/admin/logs", { headers: bearer(token) }),
+    serviceLogs: (token: string, errorsOnly: boolean) =>
+      call<ServiceLogList>(`/admin/service-logs${errorsOnly ? "?errors=1" : ""}`, { headers: bearer(token) }),
     remove: (token: string, uid: string) =>
       call<{ ok: true }>(`/admin/users/${uid}`, { method: "DELETE", headers: bearer(token) }),
   },

@@ -8,6 +8,8 @@ import { lastDays, memberSummary, stageSummary, toDayStats, type AdminOverview }
 import { costUsd } from "../llm/usage";
 import type { Stats } from "./stats";
 import type { AdminBackend, AdminDeps } from "./firebase";
+import type { ServiceLogList } from "../../shared/serviceLog";
+import type { ServiceLogs } from "./serviceLogs";
 
 type Fail = (status: number, message: string) => Error;
 /** 삭제하려면 이 시간 안에 구글 로그인을 다시 했어야 한다 (열어 둔 화면이나 훔친 토큰으로 지우지 못하게) */
@@ -46,6 +48,7 @@ export function adminRouter(
   fail: Fail,
   stats: Stats,
   limit: () => AdminOverview["limit"],
+  serviceLogs: ServiceLogs,
 ): Router {
   const r = Router();
   if (!admin) return r;
@@ -83,6 +86,12 @@ export function adminRouter(
 
   r.get("/logs", async (_req, res) => {
     res.json(await backend.getLogs());
+  });
+
+  // 이용 로그에는 회원 정보가 없어서 접속기록을 남기지 않는다
+  r.get("/service-logs", async (req, res) => {
+    const body: ServiceLogList = { enabled: serviceLogs.enabled, logs: await serviceLogs.recent(req.query.errors === "1") };
+    res.json(body);
   });
 
   r.get("/me", (_req, res) => {

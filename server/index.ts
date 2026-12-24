@@ -44,14 +44,19 @@ const purge = () =>
   (app.locals.purgeGuests as () => Promise<number>)()
     .then((n) => n > 0 && console.log(`[guest] 오래된 비회원 계정 ${n}개를 지웠습니다`))
     .catch(() => console.error("[guest] 오래된 비회원 계정을 정리하지 못했습니다"));
+// 30일 지난 이용 로그도 함께 지운다 (수집을 꺼도 남은 로그는 지워지게)
+const purgeLogs = () =>
+  (app.locals.purgeServiceLogs as () => Promise<void>)().catch(() => console.error("[log] 오래된 이용 로그를 지우지 못했습니다"));
 if (isProd) {
+  setTimeout(purgeLogs, 60_000).unref();
+  setInterval(purgeLogs, 86_400_000).unref();
   setTimeout(purge, 60_000).unref();
   setInterval(purge, 86_400_000).unref();
 }
 
 // Render는 배포하거나 재울 때 SIGTERM을 보낸다. 아직 저장하지 않은 통계를 저장하고 끈다 (최대 5초)
 process.once("SIGTERM", () => {
-  const flush = (app.locals.flushStats as () => Promise<void>)();
+  const flush = (app.locals.flushStats as () => Promise<unknown>)();
   const timeout = new Promise((r) => setTimeout(r, 5000));
   void Promise.race([flush, timeout]).finally(() => process.exit(0));
 });

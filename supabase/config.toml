@@ -1,6 +1,0 @@
-project_id = "choan"
-
-# 로그인하지 않은 방문자도 로그를 보낼 수 있게 JWT 검사를 끈다.
-# 대신 함수가 출처·허용 목록·입력값·요청 빈도를 직접 검사한다 (handler.ts)
-[functions.service-log]
-verify_jwt = false
