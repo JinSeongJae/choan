@@ -36,6 +36,9 @@ services:
         sync: false
       - key: ADMIN_EMAIL
         sync: false
+      # 서비스 로그를 받는 주소 (docs/logging.md). 빌드할 때 들어가므로 바꾸면 다시 배포한다. 비워 두면 꺼진다
+      - key: VITE_LOG_URL
+        sync: false
       # IP별 횟수 제한 켜기 (배포에서는 NODE_ENV=production이라 기본으로 켜지지만 분명히 둔다)
       - key: RATE_LIMIT
         value: "1"

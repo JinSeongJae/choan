@@ -3,6 +3,7 @@
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { sessionHeaders } from "./api";
+import { logApiError } from "./log";
 
 export interface SoundPrefs {
   /** 상대 대사를 목소리로 읽기 */
@@ -83,10 +84,14 @@ export function useVoice(sessionId: string, enabled: boolean) {
       if (!url) {
         try {
           const res = await fetch(`/api/sessions/${sessionId}/speech/${index}`, { headers: sessionHeaders(sessionId) });
-          if (!res.ok) return wanted.current === index ? "failed" : "stopped"; // 목소리를 못 만들어도 글자로 계속 대화할 수 있다
+          if (!res.ok) {
+            logApiError("speech", res.status);
+            return wanted.current === index ? "failed" : "stopped"; // 목소리를 못 만들어도 글자로 계속 대화할 수 있다
+          }
           url = URL.createObjectURL(await res.blob());
           cache.current.set(index, url);
         } catch {
+          logApiError("speech", 0);
           return wanted.current === index ? "failed" : "stopped";
         }
       }

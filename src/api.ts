@@ -13,6 +13,8 @@ import type {
   TurnResponse,
 } from "../shared/types";
 import { SESSION_KEY_HEADER } from "../shared/types";
+import type { LogAction, LogEvent } from "../supabase/functions/service-log/handler";
+import { logApiError, sendLog } from "./log";
 
 export class ApiError extends Error {
   constructor(
@@ -20,6 +22,7 @@ export class ApiError extends Error {
     message: string,
   ) {
     super(message);
+    this.name = "ApiError";
   }
 }
 
@@ -33,7 +36,39 @@ export const TIMEOUT_MS = {
   custom: 150_000,
 } as const;
 
-async function call<T>(path: string, init?: RequestInit, timeoutMs: number = TIMEOUT_MS.normal): Promise<T> {
+/** 요청 → 로그에 남길 이름과, 성공했을 때의 이벤트. 주소에는 대화 번호가 있어서 로그에 그대로 쓰지 않는다 */
+const LOGGED: [method: string, path: RegExp, action: LogAction, done?: LogEvent][] = [
+  ["GET", /^\/scenarios$/, "scenarios"],
+  ["POST", /^\/custom-scenarios$/, "custom_scenario", "custom_scenario_requested"],
+  ["POST", /^\/sessions$/, "session", "practice_started"],
+  ["GET", /^\/sessions\/[^/]+$/, "session"],
+  ["POST", /^\/sessions\/[^/]+\/turns$/, "turn", "turn_completed"],
+  ["POST", /^\/sessions\/[^/]+\/end$/, "end", "practice_ended"],
+  ["POST", /^\/sessions\/[^/]+\/rewind$/, "rewind", "rewind_used"],
+  ["GET", /^\/sessions\/[^/]+\/feedback$/, "feedback", "result_viewed"],
+  ["POST", /^\/sessions\/[^/]+\/call$/, "call", "call_started"],
+  ["POST", /^\/sessions\/[^/]+\/swap$/, "swap_start", "swap_started"],
+  ["POST", /^\/sessions\/[^/]+\/swap\/turns$/, "swap_turn", "swap_turn_completed"],
+  ["POST", /^\/sessions\/[^/]+\/swap\/reflection$/, "swap_reflection", "swap_finished"],
+  ["GET", /^\/admin\//, "admin"],
+  ["DELETE", /^\/admin\//, "admin"],
+];
+
+/** 요청을 보내고 결과를 로그에 남긴다. 로그가 실패해도 요청의 결과는 그대로다 */
+async function call<T>(path: string, init?: RequestInit, timeoutMs?: number): Promise<T> {
+  const [, , action, done] = LOGGED.find(([m, p]) => m === (init?.method ?? "GET") && p.test(path)) ?? ["", /./, "other" as const];
+  const from = performance.now();
+  try {
+    const body = await request<T>(path, init, timeoutMs);
+    if (done) sendLog(done, { durationMs: performance.now() - from });
+    return body;
+  } catch (e) {
+    logApiError(action, e instanceof ApiError ? e.status : 0, performance.now() - from);
+    throw e;
+  }
+}
+
+async function request<T>(path: string, init?: RequestInit, timeoutMs: number = TIMEOUT_MS.normal): Promise<T> {
   const stop = new AbortController();
   const timer = setTimeout(() => stop.abort(), timeoutMs);
   const lost = () =>

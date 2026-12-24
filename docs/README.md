@@ -14,6 +14,7 @@
 | | [ERD](erd.md) | 무엇을 저장하는지 |
 | | [DB 보안 규칙](../firestore.rules) | 누가 접근할 수 있는지 |
 | | [비회원 로그인](guest-login.md) | 익명 계정의 변경 전후, 정책, 테스트 방법 |
+| | [서비스 로그](logging.md) | 무엇을 남기는지, Supabase 배포와 검증 방법 |
 | **개인정보** | [개인정보 보호 문서](privacy/README.md) | 관리대장, 접근 권한, 외부 API, 점검 결과 |
 | **진행** | [작업 일지](worklog.md) | 날짜별로 한 일 |
 | | [다음 작업 계획](next-steps.md) | 남은 일과 정할 것 |

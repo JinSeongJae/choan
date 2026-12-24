@@ -1,4 +1,5 @@
 import { Component, type ReactNode } from "react";
+import { logProgramError } from "../log";
 
 /** 화면을 그리다 오류가 나면 빈 화면 대신 안내와 새로고침 버튼을 보여 준다 */
 export class ErrorBoundary extends Component<{ children: ReactNode }, { broken: boolean }> {
@@ -6,6 +7,10 @@ export class ErrorBoundary extends Component<{ children: ReactNode }, { broken: 
 
   static getDerivedStateFromError() {
     return { broken: true };
+  }
+
+  componentDidCatch(e: unknown) {
+    logProgramError(e);
   }
 
   render() {

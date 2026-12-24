@@ -1,5 +1,5 @@
 import { BookOpen, CircleUserRound, Moon, Sun } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FeedbackReport, Moment, SessionView } from "../shared/types";
 import { Intro } from "./screens/Intro";
 import { Setup } from "./screens/Setup";
@@ -12,6 +12,7 @@ import { Account } from "./screens/Account";
 import { useTheme } from "./theme";
 import { startGuest, useAccount } from "./account";
 import { api } from "./api";
+import { logPage } from "./log";
 
 type Screen =
   | { name: "intro" }
@@ -31,6 +32,7 @@ export function App() {
   const toAccount = () => setScreen({ name: "account" });
   const [theme, toggleTheme] = useTheme();
   const account = useAccount();
+  useEffect(() => logPage(screen.name), [screen.name]);
 
   async function nextStage(session: SessionView, goalIndex: number) {
     const view = await api.start({

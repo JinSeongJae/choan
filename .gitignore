@@ -17,3 +17,7 @@ backups/
 *-debug.log
 art/refs/
 art/scenes-3d/
+
+# Supabase CLI가 만드는 파일
+supabase/.temp/
+supabase/.branches/

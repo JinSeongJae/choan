@@ -8,6 +8,7 @@ import { markCleared } from "../progress";
 import { saveReport } from "../collection";
 import { saveNote } from "../habits";
 import { localSaveFailed } from "../storage";
+import { sendLog } from "../log";
 import type { CardChange } from "../../shared/collection";
 import { saveToAccount, useAccount } from "../account";
 import { recordScore, type ScoreRecord } from "../scores";
@@ -290,6 +291,7 @@ export function Result({
     // 직접 만든 상황은 도감에 담지 않는다
     const change = session.scenario.custom ? null : saveReport(session.scenario.id, session.personality.id, report);
     setCardChange(change);
+    sendLog(localSaveFailed() ? "record_save_failed" : "record_saved");
     // 로그인해 있으면 계정에도 저장한다
     if (opened || change) saveToAccount();
   }, [report, session]);

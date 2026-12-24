@@ -15,6 +15,7 @@ import { loadProgress, storeProgress } from "./progress";
 import { clearNotes } from "./habits";
 import { loadCollection, storeCollection } from "./collection";
 import { clearScores } from "./scores";
+import { logApiError, sendLog } from "./log";
 
 export type AccountStatus = "off" | "loading" | "signedOut" | "signedIn";
 
@@ -373,13 +374,16 @@ export function saveToAccount() {
   const user = fb?.auth.currentUser;
   if (!user) return;
   set({ busy: true, error: null });
+  const from = performance.now();
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(() => reject({ code: "unavailable" }), SAVE_WAIT_MS);
   });
   // 늦게라도 저장되면 syncWith가 saveError를 지운다
   Promise.race([syncWith(user), late])
+    .then(() => sendLog("account_saved", { durationMs: performance.now() - from }))
     .catch((e: unknown) => {
+      sendLog("account_save_failed", { durationMs: performance.now() - from });
       // 그 사이 로그아웃했거나 계정이 바뀌었으면 알리지 않는다
       if (fb?.auth.currentUser?.uid === user.uid) set({ error: message(e), saveError: message(e) });
     })
@@ -401,9 +405,11 @@ export async function deleteAccount(): Promise<boolean> {
   try {
     const token = user.isAnonymous ? await user.getIdToken() : await freshIdToken();
     const res = await fetch("/api/account", { method: "DELETE", headers: { Authorization: `Bearer ${token}` } }).catch(() => {
+      logApiError("account_delete", 0);
       throw new Error("인터넷 연결을 확인해 주세요.");
     });
     if (!res.ok) {
+      logApiError("account_delete", res.status);
       const body = (await res.json().catch(() => null)) as { error?: string } | null;
       throw new Error(body?.error ?? "탈퇴하지 못했어요. 잠시 뒤 다시 시도해 주세요.");
     }
