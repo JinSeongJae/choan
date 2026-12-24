@@ -1,4 +1,4 @@
-import { BookOpen, CircleUserRound, Moon, Music, Sun } from "lucide-react";
+import { BookOpen, CircleUserRound, Moon, Sun } from "lucide-react";
 import { useState } from "react";
 import type { FeedbackReport, Moment, SessionView } from "../shared/types";
 import { Intro } from "./screens/Intro";
@@ -12,8 +12,6 @@ import { Account } from "./screens/Account";
 import { useTheme } from "./theme";
 import { startGuest, useAccount } from "./account";
 import { api } from "./api";
-import { setSoundPrefs, useSoundPrefs } from "./sound";
-import { sceneFor, useMusic } from "./music";
 
 type Screen =
   | { name: "intro" }
@@ -31,10 +29,8 @@ export function App() {
   const toSetup = () => setScreen({ name: "setup" });
   const toCollection = () => setScreen({ name: "collection" });
   const toAccount = () => setScreen({ name: "account" });
-  const sound = useSoundPrefs();
   const [theme, toggleTheme] = useTheme();
   const account = useAccount();
-  useMusic(sceneFor(screen.name));
 
   async function nextStage(session: SessionView, goalIndex: number) {
     const view = await api.start({
@@ -67,16 +63,6 @@ export function App() {
             onClick={toggleTheme}
           >
             {theme === "dark" ? <Sun className="ico" aria-hidden="true" /> : <Moon className="ico" aria-hidden="true" />}
-          </button>
-          <button
-            type="button"
-            className={`icon-button plain music-toggle${sound.music ? "" : " off"}`}
-            aria-pressed={sound.music}
-            aria-label={sound.music ? "배경음악·효과음 끄기" : "배경음악·효과음 켜기"}
-            title={sound.music ? "배경음악·효과음 끄기" : "배경음악·효과음 켜기"}
-            onClick={() => setSoundPrefs({ music: !sound.music })}
-          >
-            <Music className="ico" aria-hidden="true" />
           </button>
           {screen.name !== "collection" && screen.name !== "chat" && screen.name !== "swap" && (
             <button type="button" className="header-link" onClick={toCollection}>

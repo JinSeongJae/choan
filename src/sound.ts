@@ -1,4 +1,4 @@
-// 소리 설정(상대 목소리·배경음악)과 상대 목소리 재생.
+// 상대 목소리 설정과 재생.
 // 설정은 브라우저에만 저장한다. 브라우저는 사용자가 한 번 누르기 전에는 소리를 못 내므로, 재생이 막히면 조용히 넘어간다.
 
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
@@ -7,19 +7,16 @@ import { sessionHeaders } from "./api";
 export interface SoundPrefs {
   /** 상대 대사를 목소리로 읽기 */
   voice: boolean;
-  /** 배경음악 */
-  music: boolean;
 }
 
 const KEY = "ttr.sound.v1";
-const DEFAULT: SoundPrefs = { voice: true, music: true };
+const DEFAULT: SoundPrefs = { voice: true };
 
 function read(): SoundPrefs {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? "{}") as Partial<SoundPrefs>;
     return {
       voice: typeof raw.voice === "boolean" ? raw.voice : DEFAULT.voice,
-      music: typeof raw.music === "boolean" ? raw.music : DEFAULT.music,
     };
   } catch {
     return DEFAULT;

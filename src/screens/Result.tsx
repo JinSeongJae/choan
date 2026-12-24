@@ -9,7 +9,6 @@ import { saveReport } from "../collection";
 import { saveNote } from "../habits";
 import { localSaveFailed } from "../storage";
 import type { CardChange } from "../../shared/collection";
-import { playEffect, playSting, stingFor } from "../music";
 import { saveToAccount, useAccount } from "../account";
 import { recordScore, type ScoreRecord } from "../scores";
 
@@ -253,7 +252,6 @@ export function Result({
   const [cardChange, setCardChange] = useState<CardChange | null>(null);
   /** 이번 결과로 새로 열린 기본 상황 이름 */
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const sfxTimers = useRef<number[]>([]);
 
   async function retry(m: Moment) {
     setRetrying(m.turn);
@@ -294,16 +292,7 @@ export function Result({
     setCardChange(change);
     // 로그인해 있으면 계정에도 저장한다
     if (opened || change) saveToAccount();
-    // 결과 알림음 → (새로 열렸으면) 해금 효과음 → (새 카드면) 도감 효과음
-    playSting(stingFor(report.headlineTone));
-    // (효과가 다시 실행돼도 위에서 걸러지므로 예약은 화면을 떠날 때만 지운다)
-    if (opened) sfxTimers.current.push(window.setTimeout(() => playEffect("unlock"), 1300));
-    if (change?.isNew) sfxTimers.current.push(window.setTimeout(() => playEffect("card"), opened ? 2400 : 1300));
   }, [report, session]);
-  useEffect(() => {
-    const timers = sfxTimers.current;
-    return () => timers.forEach((t) => window.clearTimeout(t));
-  }, []);
 
   if (!report) {
     return error ? (

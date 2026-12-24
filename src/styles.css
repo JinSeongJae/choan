@@ -1709,23 +1709,6 @@ body {
   align-items: center;
   gap: 4px;
 }
-.music-toggle.off .ico {
-  /* 꺼짐: 흐리게 + 사선 (색에만 기대지 않게) */
-  opacity: 0.35;
-}
-.music-toggle {
-  position: relative;
-}
-.music-toggle.off::after {
-  content: "";
-  position: absolute;
-  left: 10px;
-  right: 10px;
-  top: 50%;
-  height: 2px;
-  background: var(--text);
-  transform: rotate(-35deg);
-}
 .header-link {
   min-height: 44px;
   padding: 0 12px;
