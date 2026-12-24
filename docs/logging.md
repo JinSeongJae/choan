@@ -51,12 +51,10 @@ flowchart LR
 **내 컴퓨터:** `.env`에 `VITE_SERVICE_LOG=1`을 넣고 `npm run dev`를 다시 실행합니다. `FIREBASE_SERVICE_ACCOUNT`와 `ADMIN_EMAIL`도 있어야 합니다. 로그는 운영과 같은 Firestore에 저장됩니다.
 
 **실제 사이트**
-1. 아래 내용을 `public/privacy.html`에 넣고 7일 전에 알립니다. 지금 방침은 이용 통계를 "날짜별 합계로만" 센다고 약속합니다.
-2. Render → Environment에 `VITE_SERVICE_LOG=1`을 넣고 다시 배포합니다. 지우고 다시 배포하면 꺼집니다.
+1. 처리방침은 2026-12-24에 공고했고 **2026-12-31부터** 시행합니다. 그 전에는 켜지 않습니다.
+2. 12월 31일부터 Render → Environment에 `VITE_SERVICE_LOG=1`을 넣고 다시 배포합니다. 지우고 다시 배포하면 꺼집니다.
 
-> 처리방침에 넣을 초안: 오류를 찾고 서비스를 고치려고 이용한 기능과 화면 이름, 걸린 시간, 오류 종류, 시각을 한 건씩 남기고 30일 뒤 지워요. 누가 했는지와 대화 내용은 담지 않아요.
-
-2장 표의 Firestore 줄과 [관리대장](privacy/inventory.md)에도 "이용 로그, 30일"을 더합니다.
+남기는 항목이나 보관 기간을 바꾸면 처리방침(`public/privacy.html`)과 [관리대장](privacy/inventory.md)을 먼저 고치고 7일 전에 알립니다.
 
 ## 검증
 

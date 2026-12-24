@@ -3,7 +3,7 @@ export function PolicyLinks() {
   return (
     <>
       <a href="/privacy.html" target="_blank" rel="noopener">
-        개인정보처리방침 (변경됨)
+        개인정보처리방침 (12월 31일부터 바뀜)
       </a>
       {" · "}
       <a href="/terms.html" target="_blank" rel="noopener">

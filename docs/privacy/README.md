@@ -10,7 +10,7 @@
 
 | 산출물 | 내용 | 상태 |
 |---|---|---|
-| [개인정보처리방침](https://tough-talk-rehearsal.onrender.com/privacy.html) | 이용자에게 공개하는 방침 | ✅ 2026-12-28 시행 |
+| [개인정보처리방침](https://tough-talk-rehearsal.onrender.com/privacy.html) | 이용자에게 공개하는 방침 | ✅ 2026-12-28 시행, 이용 로그는 2026-12-31 시행 |
 | [수집·이용 안내와 동의서](consent.md) | 동의가 필요한지 판단, 문안 | ✅ |
 | [개인정보 관리대장](inventory.md) | 무엇을 어디에 얼마나 보관하는지 | ✅ |
 | [접근 권한 정의서](access.md) | 누가 무엇을 볼 수 있는지 | 🔧 2단계 인증 확인 필요 |
